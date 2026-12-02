@@ -32,7 +32,7 @@
 
     <ciManagement>
         <system>jenkins</system>
-        <url>http://ci.codemc.org/job/BentoBoxWorld/job/Level</url>
+        <url>https://ci.codemc.io/job/BentoBoxWorld/job/Level</url>
     </ciManagement>
 
     <issueManagement>
@@ -43,7 +43,7 @@
     <distributionManagement>
         <repository>
             <id>bentoboxworld</id>
-            <url>https://repo.codemc.org/repository/bentoboxworld/</url>
+            <url>https://repo.codemc.io/repository/bentoboxworld/</url>
         </repository>
     </distributionManagement>
 
@@ -131,7 +131,7 @@
         </repository>
         <repository>
             <id>codemc-repo</id>
-            <url>https://repo.codemc.org/repository/maven-public</url>
+            <url>https://repo.codemc.io/repository/maven-public</url>
         </repository>
         <repository>
             <id>papermc</id>
@@ -139,11 +139,11 @@
         </repository>
         <repository>
             <id>codemc</id>
-            <url>https://repo.codemc.org/repository/maven-snapshots/</url>
+            <url>https://repo.codemc.io/repository/maven-snapshots/</url>
         </repository>
         <repository>
             <id>bentoboxworld</id>
-            <url>https://repo.codemc.org/repository/bentoboxworld/</url>
+            <url>https://repo.codemc.io/repository/bentoboxworld/</url>
         </repository>
         <!--Wild Stacker repo -->
         <repository>
@@ -154,11 +154,6 @@
         <repository>
             <id>rosewood-repo</id>
             <url>https://repo.rosewooddev.io/repository/public/</url>
-        </repository>
-        <!-- UltimateStacker repo -->
-        <repository>
-            <id>songoda-plugins</id>
-            <url>https://repo.songoda.com/repository/minecraft-plugins/</url>
         </repository>
         <!-- Oraxen repo-->
         <repository>
@@ -262,13 +257,6 @@
             <groupId>dev.rosewood</groupId>
             <artifactId>rosestacker</artifactId>
             <version>1.5.27</version>
-            <scope>provided</scope>
-        </dependency>
-        <!-- Ultimate Stacker dependency -->
-        <dependency>
-            <groupId>com.craftaro</groupId>
-            <artifactId>UltimateStacker-API</artifactId>
-            <version>1.0.0-SNAPSHOT</version>
             <scope>provided</scope>
         </dependency>
         <!-- ItemsAdder - published to Maven Central -->
