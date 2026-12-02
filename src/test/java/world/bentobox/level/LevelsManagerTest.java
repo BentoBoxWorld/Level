@@ -2,16 +2,21 @@ package world.bentobox.level;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +49,10 @@ import world.bentobox.bentobox.managers.PlayersManager;
 import world.bentobox.level.calculators.Pipeliner;
 import world.bentobox.level.calculators.Results;
 import world.bentobox.level.config.ConfigSettings;
+import world.bentobox.level.config.TopTenPeriod;
+import world.bentobox.level.events.TopTenPeriodEndedEvent;
 import world.bentobox.level.objects.IslandLevels;
+import world.bentobox.level.objects.PeriodTopTen;
 import world.bentobox.level.objects.TopTenData;
 
 /**
@@ -57,6 +65,7 @@ class LevelsManagerTest extends CommonTestSetup {
     private AbstractDatabaseHandler<Object> handler;
     @Mock
     private Settings pluginSettings;
+    private AbstractDatabaseHandler<PeriodTopTen> periodHandler;
 
     // Class under test
     private LevelsManager lm;
@@ -93,6 +102,8 @@ class LevelsManagerTest extends CommonTestSetup {
         DatabaseSetup dbSetup = mock(DatabaseSetup.class);
         mockedDatabaseSetup.when(() -> DatabaseSetup.getDatabase()).thenReturn(dbSetup);
         when(dbSetup.getHandler(any())).thenReturn(handler);
+        periodHandler = mock(AbstractDatabaseHandler.class);
+        when(dbSetup.getHandler(PeriodTopTen.class)).thenReturn(periodHandler);
         when(addon.getPlugin()).thenReturn(plugin);
 
         // The database type has to be created one line before the thenReturn() to work!
@@ -629,6 +640,166 @@ class LevelsManagerTest extends CommonTestSetup {
 
         lm.removeDeaths(island, uuid, 100);
         assertEquals(0, lm.getDeathHandicap(island));
+    }
+
+
+    // ---- Periodic top tens ----
+
+    private static final TopTenPeriod M = TopTenPeriod.MONTHLY;
+    private static final TopTenPeriod W = TopTenPeriod.WEEKLY;
+
+    private void setDate(String isoInstant) {
+        lm.setClock(Clock.fixed(Instant.parse(isoInstant), ZoneOffset.UTC));
+    }
+
+    private List<TopTenPeriodEndedEvent> captureEndedEvents() {
+        ArgumentCaptor<TopTenPeriodEndedEvent> event = ArgumentCaptor.forClass(TopTenPeriodEndedEvent.class);
+        verify(pim, Mockito.atLeast(0)).callEvent(event.capture());
+        return event.getAllValues();
+    }
+
+    @Test
+    void testDefaultTrackedPeriods() throws Exception {
+        assertEquals(List.of(W, M), lm.getTrackedPeriods());
+        assertFalse(lm.isTracked(TopTenPeriod.DAILY));
+    }
+
+    @Test
+    void testPeriodGainWithinPeriod() throws Exception {
+        setDate("2026-12-02T12:00:00Z");
+        assertEquals("2026-12", lm.getCurrentPeriodId(M));
+        assertEquals("2026-W49", lm.getCurrentPeriodId(W));
+        lm.setIslandLevel(world, uuid, 100);
+        lm.setIslandLevel(world, uuid, 150);
+        assertEquals(150L, lm.getPeriodGain(M, world, uuid));
+        assertEquals(150L, lm.getPeriodGain(W, world, uuid));
+        assertEquals(Map.of(uuid.toString(), 150L), lm.getPeriodTopTen(M, world, Level.TEN));
+        assertEquals(1, lm.getPeriodRank(M, world, uuid));
+    }
+
+    @Test
+    void testWeeklyAndMonthlyRollIndependently() throws Exception {
+        // Monday 30 Nov 2026 starts week 49; December starts on Tuesday
+        setDate("2026-11-30T12:00:00Z");
+        lm.setIslandLevel(world, uuid, 100);
+        setDate("2026-12-01T12:00:00Z");
+        lm.setIslandLevel(world, uuid, 130);
+        // Only the month ended
+        List<TopTenPeriodEndedEvent> events = captureEndedEvents();
+        assertEquals(1, events.size());
+        assertEquals(M, events.get(0).getPeriod());
+        assertEquals("2026-11", events.get(0).getPeriodId());
+        assertEquals(100L, events.get(0).getRanking().get(0).gain());
+        // Month gain restarts, week gain carries on
+        assertEquals(30L, lm.getPeriodGain(M, world, uuid));
+        assertEquals(130L, lm.getPeriodGain(W, world, uuid));
+    }
+
+    @Test
+    void testPeriodRollover() throws Exception {
+        setDate("2026-11-30T23:00:00Z");
+        lm.setIslandLevel(world, uuid, 100);
+
+        // New month
+        setDate("2026-12-01T00:01:00Z");
+        lm.checkPeriodRollover();
+
+        List<TopTenPeriodEndedEvent> events = captureEndedEvents();
+        assertEquals(1, events.size());
+        TopTenPeriodEndedEvent e = events.get(0);
+        assertEquals("2026-11", e.getPeriodId());
+        assertEquals(1, e.getRanking().size());
+        assertEquals(100L, e.getRanking().get(0).gain());
+        assertEquals(uuid.toString(), e.getRanking().get(0).owner());
+        assertEquals("player1", e.getRanking().get(0).ownerName());
+        verify(periodHandler).saveObject(any(PeriodTopTen.class));
+
+        PeriodTopTen last = lm.getLastPeriod(M, world);
+        assertEquals("2026-11", last.getPeriodId());
+        assertEquals(M, last.getPeriod());
+        assertNull(lm.getLastPeriod(W, world));
+        // Nothing gained yet this month
+        assertTrue(lm.getPeriodTopTen(M, world, Level.TEN).isEmpty());
+        assertEquals(0L, lm.getPeriodGain(M, world, uuid));
+        assertEquals(0, lm.getPeriodRank(M, world, uuid));
+
+        // Gain counts from the level at the start of the month
+        lm.setIslandLevel(world, uuid, 130);
+        assertEquals(30L, lm.getPeriodGain(M, world, uuid));
+        assertEquals(Map.of(uuid.toString(), 30L), lm.getPeriodTopTen(M, world, Level.TEN));
+    }
+
+    @Test
+    void testPeriodRolloverRunsRewards() throws Exception {
+        PeriodRewardsManager rewards = mock(PeriodRewardsManager.class);
+        when(addon.getRewardsManager()).thenReturn(rewards);
+        setDate("2026-11-30T23:00:00Z");
+        lm.setIslandLevel(world, uuid, 100);
+        setDate("2026-12-01T00:01:00Z");
+        lm.checkPeriodRollover();
+        verify(rewards).giveRewards(eq(world), any(PeriodTopTen.class));
+    }
+
+    @Test
+    void testPeriodLevelDropIsNotRanked() throws Exception {
+        setDate("2026-12-02T12:00:00Z");
+        lm.setIslandLevel(world, uuid, 100);
+        setDate("2026-12-03T12:00:00Z");
+        lm.setIslandLevel(world, uuid, 0);
+        assertEquals(0L, lm.getPeriodGain(M, world, uuid));
+        assertTrue(lm.getPeriodTopTen(M, world, Level.TEN).isEmpty());
+    }
+
+    @Test
+    void testPeriodsDisabled() throws Exception {
+        settings.setTopTenPeriods(List.of());
+        assertTrue(lm.getTrackedPeriods().isEmpty());
+        lm.setIslandLevel(world, uuid, 100);
+        assertEquals(0L, lm.getPeriodGain(M, world, uuid));
+        assertTrue(lm.getPeriodTopTen(M, world, Level.TEN).isEmpty());
+        lm.checkPeriodRollover();
+        verify(pim, never()).callEvent(any());
+    }
+
+    @Test
+    void testUntrackedPeriodIsEmpty() throws Exception {
+        setDate("2026-12-02T12:00:00Z");
+        lm.setIslandLevel(world, uuid, 100);
+        assertEquals(0L, lm.getPeriodGain(TopTenPeriod.DAILY, world, uuid));
+        assertTrue(lm.getPeriodTopTen(TopTenPeriod.DAILY, world, Level.TEN).isEmpty());
+    }
+
+    @Test
+    void testLoadPeriodRankingsEndsMissedPeriod() throws Exception {
+        // Server was offline when November ended. Week 49 is still running.
+        setDate("2026-12-05T12:00:00Z");
+        IslandLevels nov = new IslandLevels(uuid.toString());
+        nov.startPeriod(M, "2026-11");
+        nov.startPeriod(W, "2026-W49");
+        nov.setLevel(40);
+        lm.loadPeriodRankings(List.of(nov));
+
+        List<TopTenPeriodEndedEvent> events = captureEndedEvents();
+        assertEquals(1, events.size());
+        assertEquals("2026-11", events.get(0).getPeriodId());
+        assertEquals(40L, events.get(0).getRanking().get(0).gain());
+        assertTrue(lm.getPeriodTopTen(M, world, Level.TEN).isEmpty());
+        assertEquals(Map.of(uuid.toString(), 40L), lm.getPeriodTopTen(W, world, Level.TEN));
+    }
+
+    @Test
+    void testLoadPeriodRankingsAlreadyEnded() throws Exception {
+        setDate("2026-12-05T12:00:00Z");
+        when(periodHandler.loadObjects())
+        .thenReturn(List.of(new PeriodTopTen("bskyblock-world", M, "2026-11", List.of())));
+        mockedBukkit.when(() -> Bukkit.getWorld("bskyblock-world")).thenReturn(world);
+        IslandLevels nov = new IslandLevels(uuid.toString());
+        nov.startPeriod(M, "2026-11");
+        nov.setLevel(40);
+        lm.loadPeriodRankings(List.of(nov));
+        // November was already ended while the server was running
+        verify(pim, never()).callEvent(any());
+        assertEquals("2026-11", lm.getLastPeriod(M, world).getPeriodId());
     }
 
 }

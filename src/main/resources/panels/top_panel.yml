@@ -1,7 +1,7 @@
 # Name of panel used for indentification in the code
 top_panel:
   # Title of the panel shown to the user. This is a reference and the reference will be translatable in the locale file
-  title: level.gui.titles.top
+  title: level.gui.titles.top-view
   # The type of panel to show. Options are INVENTORY, HOPPER, DROPPER. INVENTORY is that standard chest inventory and
   # the others refer to the inventories shown for those items.
   type: INVENTORY
@@ -20,6 +20,66 @@ top_panel:
   force-shown: [2,3,4,5]
   # The content section contains details of each item/button in the panel. The numbers indicate the rows and then then columns of each item.
   content:
+    # Top ten view buttons. Each one switches the panel to a view:
+    # ALL_TIME, TODAY, YESTERDAY, THIS_WEEK, LAST_WEEK, THIS_MONTH or LAST_MONTH.
+    # Buttons for periods not listed in top-ten-periods in config.yml are hidden.
+    # Move, remove, replace or add buttons as you like.
+    1:
+      3:
+        icon: NETHER_STAR
+        title: level.gui.buttons.view.name
+        description: level.gui.buttons.view.description
+        data:
+          type: PERIOD
+          view: ALL_TIME
+        actions:
+          select:
+            click-type: unknown
+            tooltip: level.gui.tips.click-to-select
+      4:
+        icon: CLOCK
+        title: level.gui.buttons.view.name
+        description: level.gui.buttons.view.description
+        data:
+          type: PERIOD
+          view: THIS_WEEK
+        actions:
+          select:
+            click-type: unknown
+            tooltip: level.gui.tips.click-to-select
+      5:
+        icon: PAPER
+        title: level.gui.buttons.view.name
+        description: level.gui.buttons.view.description
+        data:
+          type: PERIOD
+          view: LAST_WEEK
+        actions:
+          select:
+            click-type: unknown
+            tooltip: level.gui.tips.click-to-select
+      6:
+        icon: COMPASS
+        title: level.gui.buttons.view.name
+        description: level.gui.buttons.view.description
+        data:
+          type: PERIOD
+          view: THIS_MONTH
+        actions:
+          select:
+            click-type: unknown
+            tooltip: level.gui.tips.click-to-select
+      7:
+        icon: FILLED_MAP
+        title: level.gui.buttons.view.name
+        description: level.gui.buttons.view.description
+        data:
+          type: PERIOD
+          view: LAST_MONTH
+        actions:
+          select:
+            click-type: unknown
+            tooltip: level.gui.tips.click-to-select
     # Row number
     2:
       # Column number

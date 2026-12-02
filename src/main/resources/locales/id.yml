@@ -75,6 +75,9 @@ island:
       confirm-total: "<red>Total: <aqua>[points]<red> poin permanen."
   top:
     description: menunjukkan Sepuluh Besar
+    last:
+      parameters: "[day|week|month]"
+      description: "menunjukkan Sepuluh Besar akhir dari hari, minggu, atau bulan terakhir"
     gui-title: "<green> Sepuluh Besar"
     gui-heading: "<gold>[name]: <aqua>[rank]"
     island-level: "<aqua> Level [level]"
@@ -108,8 +111,17 @@ level:
   gui:
     titles:
       top: "<black><bold> Pulau Terbaik"
+      top-view: "<black><bold> Pulau Terbaik: [view]"
       detail-panel: "<black><bold> Pulau [name]"
       value-panel: "<black><bold> Nilai Blok"
+    views:
+      all-time: "Sepanjang masa"
+      today: "Hari ini"
+      yesterday: "Kemarin"
+      this-week: "Minggu ini"
+      last-week: "Minggu lalu"
+      this-month: "Bulan ini"
+      last-month: "Bulan lalu"
     buttons:
       island:
         empty: "<white><bold> [name]. place"
@@ -126,6 +138,10 @@ level:
         unknown: tidak diketahui
         place: "<reset><gray>Peringkat <gray><italic> [number]."
         level: "<gray> Level: <italic> [number]"
+        period-gain: "<gray>Level yang didapat: <italic>[number]"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: "<white><bold> [number] x [material]"
         description: |-
@@ -210,6 +226,7 @@ level:
       click-to-previous: "<yellow> Klik <gray> untuk melihat halaman sebelumnya."
       click-to-next: "<yellow> Klik <gray> untuk melihat halaman selanjutnya."
       click-to-select: "<yellow> Klik <gray> untuk memilih."
+      showing: "<green>Sedang ditampilkan."
       left-click-to-cycle-up: "<yellow> Klik Kiri <gray> untuk memutar ke atas."
       right-click-to-cycle-down: "<yellow> Klik Kanan <gray> memutar ke bawah."
       left-click-to-change: "<yellow> Klik Kiri <gray> untuk mengubah."

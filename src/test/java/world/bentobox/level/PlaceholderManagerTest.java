@@ -36,6 +36,7 @@ import world.bentobox.bentobox.managers.PlaceholdersManager;
 import world.bentobox.bentobox.managers.PlayersManager;
 import world.bentobox.bentobox.managers.RanksManager;
 import world.bentobox.level.config.BlockConfig;
+import world.bentobox.level.config.ConfigSettings;
 import world.bentobox.level.objects.IslandLevels;
 
 /**
@@ -87,6 +88,7 @@ class PlaceholderManagerTest extends CommonTestSetup {
         // Addon
         when(addon.getPlayers()).thenReturn(pm);
         when(addon.getBlockConfig()).thenReturn(bc);
+        when(addon.getSettings()).thenReturn(new ConfigSettings());
 
         // Users
         when(user.getWorld()).thenReturn(world);

@@ -13,6 +13,7 @@ import com.google.gson.annotations.Expose;
 
 import world.bentobox.bentobox.database.objects.DataObject;
 import world.bentobox.bentobox.database.objects.Table;
+import world.bentobox.level.config.TopTenPeriod;
 
 /**
  * Stores the levels data of the island.
@@ -121,6 +122,20 @@ public class IslandLevels implements DataObject {
      */
     @Expose
     private boolean deathsMigrated;
+
+    /**
+     * For each periodic top ten (key is the period name, e.g. MONTHLY), the id of the
+     * period that the matching start level belongs to, e.g. 2026-12.
+     */
+    @Expose
+    private Map<String, String> periodIds;
+
+    /**
+     * For each periodic top ten (key is the period name), the island's level at the
+     * start of that period.
+     */
+    @Expose
+    private Map<String, Long> periodStartLevels;
 
     /**
      * Constructor for new island
@@ -435,6 +450,55 @@ public class IslandLevels implements DataObject {
      */
     public long getTotalDeaths() {
         return anonymousDeaths + getMemberDeaths().values().stream().mapToLong(Integer::longValue).sum();
+    }
+
+    // ---- Periodic top tens (null-safe for backwards compatibility) ----
+
+    /**
+     * @return period name -> id of the period the start level belongs to. Never null.
+     */
+    public Map<String, String> getPeriodIds() {
+        if (periodIds == null) {
+            periodIds = new HashMap<>();
+        }
+        return periodIds;
+    }
+
+    /**
+     * @return period name -> island level at the start of that period. Never null.
+     */
+    public Map<String, Long> getPeriodStartLevels() {
+        if (periodStartLevels == null) {
+            periodStartLevels = new HashMap<>();
+        }
+        return periodStartLevels;
+    }
+
+    /**
+     * Start a new period if this record belongs to a different one. The level
+     * only changes when the island is calculated, so the level stored now is the
+     * level the island had when the new period started.
+     * @param period period type
+     * @param currentPeriodId the id of the current period
+     */
+    public void startPeriod(TopTenPeriod period, String currentPeriodId) {
+        if (!currentPeriodId.equals(getPeriodIds().get(period.name()))) {
+            getPeriodIds().put(period.name(), currentPeriodId);
+            getPeriodStartLevels().put(period.name(), level);
+        }
+    }
+
+    /**
+     * Get the levels gained in a period
+     * @param period period type
+     * @param periodId the id of the period
+     * @return levels gained, or 0 if this island has not been calculated in that period
+     */
+    public long getPeriodGain(TopTenPeriod period, String periodId) {
+        if (periodId == null || !periodId.equals(getPeriodIds().get(period.name()))) {
+            return 0L;
+        }
+        return level - getPeriodStartLevels().getOrDefault(period.name(), level);
     }
 
     /**

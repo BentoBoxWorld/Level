@@ -12,6 +12,8 @@ import org.bukkit.entity.EntityType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import world.bentobox.level.config.TopTenPeriod;
 import org.mockbukkit.mockbukkit.MockBukkit;
 
 /**
@@ -256,5 +258,33 @@ class IslandLevelsTest {
         deaths.put("uuid-1", 4);
         islandLevels.setMemberDeaths(deaths);
         assertEquals(4, islandLevels.getMemberDeaths().get("uuid-1"));
+    }
+
+    @Test
+    void testPeriodGainNewRecord() {
+        assertEquals(0L, islandLevels.getPeriodGain(TopTenPeriod.MONTHLY, "2026-12"));
+        islandLevels.startPeriod(TopTenPeriod.MONTHLY, "2026-12");
+        islandLevels.setLevel(50);
+        assertEquals(50L, islandLevels.getPeriodGain(TopTenPeriod.MONTHLY, "2026-12"));
+        assertEquals(0L, islandLevels.getPeriodGain(TopTenPeriod.MONTHLY, "2027-01"));
+        assertEquals(0L, islandLevels.getPeriodGain(TopTenPeriod.MONTHLY, null));
+        // Weekly has not been started
+        assertEquals(0L, islandLevels.getPeriodGain(TopTenPeriod.WEEKLY, "2026-W49"));
+    }
+
+    @Test
+    void testStartPeriodKeepsLevelAtStart() {
+        islandLevels.setLevel(80);
+        islandLevels.startPeriod(TopTenPeriod.MONTHLY, "2026-11");
+        islandLevels.setLevel(100);
+        // Same period does not move the start level
+        islandLevels.startPeriod(TopTenPeriod.MONTHLY, "2026-11");
+        assertEquals(20L, islandLevels.getPeriodGain(TopTenPeriod.MONTHLY, "2026-11"));
+        // A new period starts from the last known level
+        islandLevels.startPeriod(TopTenPeriod.MONTHLY, "2026-12");
+        assertEquals("2026-12", islandLevels.getPeriodIds().get("MONTHLY"));
+        assertEquals(100L, islandLevels.getPeriodStartLevels().get("MONTHLY"));
+        islandLevels.setLevel(90);
+        assertEquals(-10L, islandLevels.getPeriodGain(TopTenPeriod.MONTHLY, "2026-12"));
     }
 }

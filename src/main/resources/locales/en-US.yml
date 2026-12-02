@@ -84,6 +84,9 @@ island:
     description: "shows detail of your island blocks"
   top:
     description: "show the Top Ten"
+    last:
+      parameters: "[day|week|month]"
+      description: "show the final top ten of the last day, week or month"
     gui-title: "<green>Top Ten"
     gui-heading: "<gold>[name]: <aqua>[rank]"
     island-level: "<aqua>Level [level]"
@@ -116,8 +119,17 @@ level:
   gui:
     titles:
       top: "<black><bold>Top Islands"
+      top-view: "<black><bold>Top Islands: [view]"
       detail-panel: "<black><bold>[name]'s island"
       value-panel: "<black><bold>Block Values"
+    views:
+      all-time: "All-time"
+      today: "Today"
+      yesterday: "Yesterday"
+      this-week: "This week"
+      last-week: "Last week"
+      this-month: "This month"
+      last-month: "Last month"
     buttons:
       island:
         empty: '<white><bold>[name]. place'
@@ -141,6 +153,11 @@ level:
         place: "<gray><italic>[number]. <reset><gray>place"
         # Section for parsing [level]
         level: "<gray>Level: <italic>[number]"
+        # Section for parsing [level] in the periodic top ten
+        period-gain: "<gray>Levels gained: <italic>[number]"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: "<white><bold>[number] x [material]"
         description: |-
@@ -233,6 +250,7 @@ level:
       click-to-previous: "<yellow>Click <gray>to view previous page."
       click-to-next: "<yellow>Click <gray>to view next page."
       click-to-select: "<yellow>Click <gray>to select."
+      showing: "<green>Showing now."
       left-click-to-cycle-up: "<yellow>Left Click <gray>to cycle up."
       right-click-to-cycle-down: "<yellow>Right Click <gray>to cycle down."
       left-click-to-change: "<yellow>Left Click <gray>to edit."
