@@ -25,7 +25,7 @@ mvn test -Dtest=LevelTest#testMethodName
 mvn verify
 ```
 
-Java 21 is required. The build produces a shaded JAR (includes PanelUtils).
+Java 25 is required. The build produces a shaded JAR (includes PanelUtils).
 
 ## Architecture
 

@@ -26,8 +26,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Set up Java 21 (required by Level's build)
-      - name: Set up Java 21
+      # 2. Set up Java 25 (required by Level's build)
+      - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           java-version: '25'
