@@ -84,6 +84,9 @@ island:
     description: "adanın blok ayrıntılarını gösterir"
   top:
     description: "İlk 10 adayı sırala"
+    last:
+      parameters: "[day|week|month]"
+      description: "Son gün, hafta veya ayın final ilk 10 sıralamasını göster"
     gui-title: "<green> İlk 10 Ada"
     gui-heading: "<gold>Sıralama: <dark_aqua>[rank]"
     island-level: "<green> Seviye: <gray>[level]"
@@ -114,8 +117,17 @@ level:
   gui:
     titles:
       top: "<black><bold> En İyi Adalar"
+      top-view: "<black><bold> En İyi Adalar: [view]"
       detail-panel: "<black><bold> [name]'nin adası"
       value-panel: "<black><bold> Blok Değerleri"
+    views:
+      all-time: "Tüm zamanlar"
+      today: "Bugün"
+      yesterday: "Dün"
+      this-week: "Bu hafta"
+      last-week: "Geçen hafta"
+      this-month: "Bu ay"
+      last-month: "Geçen ay"
     buttons:
       island:
         empty: '<white><bold> [name]. sıra'
@@ -132,6 +144,10 @@ level:
         unknown: "bilinmiyor"
         place: "<gray><italic> [number]. <reset><gray> sıra"
         level: "<gray> Seviye: <italic> [number]"
+        period-gain: "<gray>Kazanılan seviye: <italic>[number]"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: "<white><bold> [number] x [material]"
         description: |-
@@ -222,6 +238,7 @@ level:
       click-to-previous: "<yellow> Tıkla <gray> önceki sayfayı görüntülemek için."
       click-to-next: "<yellow> Tıkla <gray> sonraki sayfayı görüntülemek için."
       click-to-select: "<yellow> Tıkla <gray> seçmek için."
+      showing: "<green>Şu an gösteriliyor."
       left-click-to-cycle-up: "<yellow> Sol Tıkla <gray> yukarı almak için."
       right-click-to-cycle-down: "<yellow> Sağ Tıkla <gray> aşağı almak için."
       left-click-to-change: "<yellow> Sol Tıkla <gray> düzenlemek için."

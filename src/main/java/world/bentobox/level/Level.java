@@ -16,6 +16,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitTask;
 import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.Nullable;
 
@@ -44,9 +45,11 @@ import world.bentobox.level.commands.IslandDetailCommand;
 import world.bentobox.level.commands.IslandDonateCommand;
 import world.bentobox.level.commands.IslandLevelCommand;
 import world.bentobox.level.commands.IslandTopCommand;
+import world.bentobox.level.commands.IslandTopLastCommand;
 import world.bentobox.level.commands.IslandValueCommand;
 import world.bentobox.level.config.BlockConfig;
 import world.bentobox.level.config.ConfigSettings;
+import world.bentobox.level.config.RewardsConfig;
 import world.bentobox.level.listeners.AdminDeathsListener;
 import world.bentobox.level.listeners.IslandActivitiesListeners;
 import world.bentobox.level.listeners.JoinLeaveListener;
@@ -82,6 +85,9 @@ public class Level extends Addon {
     private volatile BlockConfig blockConfig;
     private Pipeliner pipeliner;
     private LevelsManager manager;
+    private BukkitTask periodTask;
+    private RewardsConfig rewardsConfig = new RewardsConfig();
+    private PeriodRewardsManager rewardsManager;
     private boolean stackersEnabled;
     private boolean advChestEnabled;
     private boolean roseStackersEnabled;
@@ -136,6 +142,8 @@ public class Level extends Addon {
             registerItemsAdderDataListener();
         }
         loadBlockSettings();
+        loadRewards();
+        checkTopPanelTemplate();
         initializePipelineAndManager();
         registerAllListeners();
         registerGameModeCommands();
@@ -156,6 +164,11 @@ public class Level extends Addon {
     private void initializePipelineAndManager() {
         pipeliner = new Pipeliner(this);
         manager = new LevelsManager(this);
+        rewardsManager = new PeriodRewardsManager(this);
+        if (!getSettings().getTopTenPeriods().isEmpty()) {
+            // Check every minute whether the periodic top ten period has ended
+            periodTask = Bukkit.getScheduler().runTaskTimer(getPlugin(), manager::checkPeriodRollover, 1200L, 1200L);
+        }
     }
 
     private void registerAllListeners() {
@@ -289,7 +302,10 @@ public class Level extends Addon {
         });
         gm.getPlayerCommand().ifPresent(playerCmd -> {
             new IslandLevelCommand(this, playerCmd);
-            new IslandTopCommand(this, playerCmd);
+            IslandTopCommand topCommand = new IslandTopCommand(this, playerCmd);
+            if (!getSettings().getTopTenPeriods().isEmpty()) {
+                new IslandTopLastCommand(this, topCommand);
+            }
             new IslandValueCommand(this, playerCmd);
             // In donations-only mode, there are no scanned blocks to break down,
             // so the detail command is not registered.
@@ -305,6 +321,10 @@ public class Level extends Addon {
         // Stop the pipeline
         if (this.pipeliner != null) {
             pipeliner.stop();
+        }
+        if (periodTask != null) {
+            periodTask.cancel();
+            periodTask = null;
         }
     }
 
@@ -340,6 +360,55 @@ public class Level extends Addon {
             }
         }
 
+    }
+
+    /**
+     * Load the periodic top ten reward commands from rewards.yml
+     */
+    void loadRewards() {
+        this.saveResource("rewards.yml", false);
+        File file = new File(this.getDataFolder(), "rewards.yml");
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            yaml.load(file);
+            rewardsConfig = new RewardsConfig(this, yaml);
+        } catch (IOException | InvalidConfigurationException e) {
+            logError("Level rewards.yml could not load, so no top ten rewards will be given: " + e.getMessage());
+            rewardsConfig = new RewardsConfig();
+        }
+    }
+
+    /**
+     * Warn if the top panel template on disk predates the top ten view icons.
+     * Panel templates are not overwritten on upgrade.
+     */
+    private void checkTopPanelTemplate() {
+        if (getSettings().getTopTenPeriods().isEmpty()) {
+            return;
+        }
+        File file = new File(new File(this.getDataFolder(), "panels"), "top_panel.yml");
+        try {
+            if (file.exists() && !java.nio.file.Files.readString(file.toPath()).contains("PERIOD")) {
+                logWarning("panels/top_panel.yml has no top ten view buttons (all-time, this week, last month...). "
+                        + "Delete it and restart to get the new version, or add PERIOD buttons to it yourself.");
+            }
+        } catch (IOException e) {
+            // Not important
+        }
+    }
+
+    /**
+     * @return the reward commands for periodic top tens
+     */
+    public RewardsConfig getRewardsConfig() {
+        return rewardsConfig;
+    }
+
+    /**
+     * @return the periodic top ten rewards manager
+     */
+    public PeriodRewardsManager getRewardsManager() {
+        return rewardsManager;
     }
 
     /**

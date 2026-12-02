@@ -44,6 +44,23 @@ zero-disabled-game-modes: []
 # the level based on donated blocks.
 donations-only: false
 #
+# Periodic top tens
+# Ranks islands by the levels they gained in a period, so newer players can compete
+# without resetting the world. List the periods to track: DAILY, WEEKLY, MONTHLY.
+# Periods use the server's time zone. An island's gain counts from its last level
+# calculation before the period started, so enabling 'login' below keeps gains up to date.
+# When a period ends, the final standings are saved and the commands in rewards.yml are run.
+# Use an empty list [] to turn periodic top tens off.
+top-ten-periods:
+- WEEKLY
+- MONTHLY
+# 
+# Top ten view shown first by /island top
+# Options: ALL_TIME, TODAY, YESTERDAY, THIS_WEEK, LAST_WEEK, THIS_MONTH, LAST_MONTH
+# Players switch views with the icons in panels/top_panel.yml.
+# A view for a period that is not tracked above falls back to ALL_TIME.
+top-ten-default-view: ALL_TIME
+# 
 # Calculate island level on login
 # This silently calculates the player's island level when they login
 # This applies to all islands the player has on the server, e.g., BSkyBlock, AcidIsland

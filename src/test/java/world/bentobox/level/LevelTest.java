@@ -23,6 +23,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.logging.Logger;
@@ -114,15 +115,20 @@ class LevelTest extends CommonTestSetup {
 		fromPath = Paths.get("src/main/resources/blockconfig.yml");
 		path = Paths.get("blockconfig.yml");
 		Files.copy(fromPath, path, StandardCopyOption.REPLACE_EXISTING);
+		// Copy over rewards file from src folder
+		Path rewardsPath = Paths.get("rewards.yml");
+		Files.copy(Paths.get("src/main/resources/rewards.yml"), rewardsPath, StandardCopyOption.REPLACE_EXISTING);
 		try (JarOutputStream tempJarOutputStream = new JarOutputStream(new FileOutputStream(jFile))) {
 			// Added the new files to the jar.
-			try (FileInputStream fis = new FileInputStream(path.toFile())) {
-				byte[] buffer = new byte[1024];
-				int bytesRead = 0;
-				JarEntry entry = new JarEntry(path.toString());
-				tempJarOutputStream.putNextEntry(entry);
-				while ((bytesRead = fis.read(buffer)) != -1) {
-					tempJarOutputStream.write(buffer, 0, bytesRead);
+			for (Path p : List.of(path, rewardsPath)) {
+				try (FileInputStream fis = new FileInputStream(p.toFile())) {
+					byte[] buffer = new byte[1024];
+					int bytesRead = 0;
+					JarEntry entry = new JarEntry(p.toString());
+					tempJarOutputStream.putNextEntry(entry);
+					while ((bytesRead = fis.read(buffer)) != -1) {
+						tempJarOutputStream.write(buffer, 0, bytesRead);
+					}
 				}
 			}
 		}
@@ -220,6 +226,7 @@ class LevelTest extends CommonTestSetup {
 		new File("addon.jar").delete();
 		new File("config.yml").delete();
 		new File("blockconfig.yml").delete();
+		new File("rewards.yml").delete();
 		deleteAll(new File("addons"));
 	}
 

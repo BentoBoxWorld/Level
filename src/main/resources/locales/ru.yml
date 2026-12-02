@@ -80,6 +80,9 @@ island:
     description: показать информацию о блоках на вашем острове
   top:
     description: показать десятку лучших по уровню острова
+    last:
+      parameters: "[day|week|month]"
+      description: "показать итоговую десятку лучших за последний день, неделю или месяц"
     gui-title: '<green>Десятка лучших</green>'
     gui-heading: '<gold>[name]: <aqua>[rank]</aqua></gold>'
     island-level: '<aqua>Уровень [level]</aqua>'
@@ -112,8 +115,17 @@ level:
   gui:
     titles:
       top: '<black><bold>Топ островов</bold></black>'
+      top-view: "<black><bold>Топ островов: [view]</bold></black>"
       detail-panel: '<black><bold>Остров [name]</bold></black>'
       value-panel: '<black><bold>Ценность блоков</bold></black>'
+    views:
+      all-time: "За всё время"
+      today: "Сегодня"
+      yesterday: "Вчера"
+      this-week: "Эта неделя"
+      last-week: "Прошлая неделя"
+      this-month: "Этот месяц"
+      last-month: "Прошлый месяц"
     buttons:
       island:
         empty: '<white><bold>Место [name]</bold></white>'
@@ -137,6 +149,10 @@ level:
         place: '<gray><italic>[number]. </italic>место</gray>'
         # Секция для [level]
         level: '<gray>Уровень: <italic>[number]</italic></gray>'
+        period-gain: "<gray>Получено уровней: <italic>[number]</italic></gray>"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: '<white><bold>[number] x [material]</bold></white>'
         description: |-
@@ -220,6 +236,7 @@ level:
       click-to-previous: '<gray><yellow>Нажмите </yellow>для просмотра предыдущей страницы.</gray>'
       click-to-next: '<gray><yellow>Нажмите </yellow>для просмотра следующей страницы.</gray>'
       click-to-select: '<gray><yellow>Нажмите </yellow>для выбора.</gray>'
+      showing: "<green>Показано сейчас.</green>"
       left-click-to-cycle-up: '<gray><yellow>ЛКМ </yellow>для перебора вверх.</gray>'
       right-click-to-cycle-down: '<gray><yellow>ПКМ </yellow>для перебора вниз.</gray>'
       left-click-to-change: '<gray><yellow>ЛКМ </yellow>для редактирования.</gray>'

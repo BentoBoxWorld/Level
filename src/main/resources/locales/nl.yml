@@ -75,6 +75,9 @@ island:
       confirm-total: "<red>Totaal: <aqua>[points]<red> permanente punten."
   top:
     description: Toon de Top tien
+    last:
+      parameters: "[day|week|month]"
+      description: "Toon de definitieve top tien van de laatste dag, week of maand"
     gui-title: "<green> Top tien"
     gui-heading: "<gold>[name]: <aqua>[rank]"
     island-level: "<aqua> Level [level]"
@@ -108,8 +111,17 @@ level:
   gui:
     titles:
       top: "<black><bold> Top eilanden"
+      top-view: "<black><bold> Top eilanden: [view]"
       detail-panel: "<black><bold> [name]'s eiland"
       value-panel: "<black><bold> Blok waardes"
+    views:
+      all-time: "Aller tijden"
+      today: "Vandaag"
+      yesterday: "Gisteren"
+      this-week: "Deze week"
+      last-week: "Vorige week"
+      this-month: "Deze maand"
+      last-month: "Vorige maand"
     buttons:
       island:
         empty: "<white><bold> [name]. plaats"
@@ -126,6 +138,10 @@ level:
         unknown: onbekend
         place: "<gray><italic> [number]. <reset><gray> plaats"
         level: "<gray> Level: <italic> [number]"
+        period-gain: "<gray>Gewonnen levels: <italic>[number]"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: "<white><bold> [number] x [material]"
         description: |-
@@ -204,6 +220,7 @@ level:
       click-to-previous: "<yellow> Klik <gray> om de vorige pagina te zien."
       click-to-next: "<yellow> Klik <gray> om de volgende pagina te zien."
       click-to-select: "<yellow> Klik <gray> om te selecteren."
+      showing: "<green>Wordt nu getoond."
       left-click-to-cycle-up: "<yellow> Linker Klik <gray> om door te lopen."
       right-click-to-cycle-down: "<yellow> Rechter Klik <gray> om terug door te lopen."
       left-click-to-change: "<yellow> Linker Klik <gray> om bij te werken."

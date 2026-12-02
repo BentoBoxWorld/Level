@@ -2,11 +2,13 @@ package world.bentobox.level.listeners;
 
 import java.util.Objects;
 
+import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 
+import world.bentobox.bentobox.api.user.User;
 import world.bentobox.level.Level;
 
 /**
@@ -34,6 +36,15 @@ public class JoinLeaveListener implements Listener {
             .map(gm -> gm.getIslands().getIsland(gm.getOverWorld(), e.getPlayer().getUniqueId()))
             .filter(Objects::nonNull)
             .forEach(island -> addon.getManager().calculateLevel(e.getPlayer().getUniqueId(), island));
+        }
+        // Run any top ten rewards that were waiting for this player to log in
+        if (addon.getRewardsManager() != null) {
+            User user = User.getInstance(e.getPlayer());
+            Bukkit.getScheduler().runTaskLater(addon.getPlugin(), () -> {
+                if (user.isOnline()) {
+                    addon.getRewardsManager().runPending(user);
+                }
+            }, 40L);
         }
 
     }
