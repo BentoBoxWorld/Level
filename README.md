@@ -38,6 +38,8 @@ Now you’re all set—go build something worth leveling for! 🏗️
 When updating, always read the **release notes**!  
 Some updates might require a fresh `config.yml`, so make backups and review changes carefully.
 
+Files in the `panels` folder are never overwritten on upgrade. When a release changes a panel, delete that file and restart so the new version is created.
+
 ---
 
 ## 🛡️ Permissions
@@ -140,6 +142,26 @@ worlds:
 ```
 
 In this setup, **AcidIsland** disables points for sand-based blocks while using default values for everything else.
+
+---
+
+## 🏆 Weekly & Monthly Top Tens
+
+As well as the all-time top ten, Level ranks islands by the **levels they gained** this week and this month (and optionally today). Newcomers can race established islands without a world reset, and inactive islands drop out of the running.
+
+- **`top-ten-periods`** in `config.yml` chooses the periods to track: `DAILY`, `WEEKLY`, `MONTHLY` (default weekly and monthly).
+- **`/is top`** has buttons to switch between all-time, this week, last week, this month and last month. Pick the view it opens with using `top-ten-default-view` (default `ALL_TIME`). The buttons live in `panels/top_panel.yml`, so you can move, replace or add them.
+- **`/is top last [day|week|month]`** shows a finished period's final standings.
+- **`rewards.yml`** runs commands for the winners when a period ends: by place (`'1'`, `'4-10'`), as the console or `[SUDO]` as the player, with `[player]`, `[rank]`, `[gain]` and `[period]` placeholders. Players who are offline get their rewards when they next log in.
+
+```yaml
+monthly:
+  '1':
+    - 'tellraw [player] {"text":"Your island won the monthly top ten, gaining [gain] levels!","color":"gold"}'
+    - 'give [player] minecraft:diamond 10'
+```
+
+Placeholders such as `%Level_bskyblock_monthly_gain%` and `%Level_bskyblock_last_monthly_name_1%` show the races and last period's winners on scoreboards and holograms.
 
 ---
 
