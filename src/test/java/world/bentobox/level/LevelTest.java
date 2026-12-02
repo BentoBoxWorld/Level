@@ -1,10 +1,13 @@
 package world.bentobox.level;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,18 +28,27 @@ import java.util.jar.JarOutputStream;
 import java.util.logging.Logger;
 
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.eclipse.jdt.annotation.NonNull;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
 
+import dev.lone.itemsadder.api.CustomStack;
+import dev.lone.itemsadder.api.Events.ItemsAdderLoadDataEvent;
+import dev.lone.itemsadder.api.ItemsAdder;
 import world.bentobox.bentobox.Settings;
+import world.bentobox.bentobox.api.addons.Addon.State;
 import world.bentobox.bentobox.api.addons.AddonDescription;
 import world.bentobox.bentobox.api.addons.GameModeAddon;
 import world.bentobox.bentobox.api.commands.CompositeCommand;
@@ -236,6 +248,57 @@ class LevelTest extends CommonTestSetup {
         verify(plugin).log("[Level] Level Addon: No such world in blockconfig.yml : acidisland_world");
 
 	}
+
+    @Test
+    void testItemsAdderItemsAreLoadedWhenDataBecomesAvailable() throws IOException {
+        String itemId = "test_pack:donation_token";
+        String unknownId = "test_pack:unknown_token";
+        String unknownListing = "[Level] Unknown listing in blocks section: " + unknownId;
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("blocks." + itemId, 7);
+        config.set("blocks." + unknownId, 13);
+        config.save(new File(addon.getDataFolder(), "blockconfig.yml"));
+
+        addon.setState(State.ENABLED);
+        when(hm.getHook("ItemsAdder")).thenReturn(Optional.of(mock(ItemsAdderHook.class)));
+        itemsAdderMock.when(() -> ItemsAdderHook.isInRegistry(anyString())).thenReturn(false);
+
+        mockedBukkit.when(Bukkit::isPrimaryThread).thenReturn(true);
+        var eventPlugin = MockBukkit.createMockPlugin();
+        doAnswer(invocation -> {
+            server.getPluginManager().registerEvents(invocation.getArgument(1), eventPlugin);
+            return null;
+        }).when(am).registerListener(eq(addon), any(Listener.class));
+
+        try (MockedStatic<ItemsAdder> itemsAdder = Mockito.mockStatic(ItemsAdder.class);
+                MockedStatic<CustomStack> customItems = Mockito.mockStatic(CustomStack.class);
+                MockedStatic<ItemsAdderLoadDataEvent> itemEvents = Mockito.mockStatic(ItemsAdderLoadDataEvent.class)) {
+            HandlerList handlers = new HandlerList();
+            itemEvents.when(ItemsAdderLoadDataEvent::getHandlerList).thenReturn(handlers);
+            ItemsAdderLoadDataEvent loaded = mock(ItemsAdderLoadDataEvent.class);
+            when(loaded.getHandlers()).thenReturn(handlers);
+            itemsAdder.when(ItemsAdder::areItemsLoaded).thenReturn(false);
+
+            addon.allLoaded();
+
+            assertNull(addon.getBlockConfig().getValue(world, itemId));
+            verify(plugin, never()).logError("[Level] Unknown listing in blocks section: " + itemId);
+            verify(plugin, never()).logError(unknownListing);
+
+            itemsAdder.when(ItemsAdder::areItemsLoaded).thenReturn(true);
+            customItems.when(() -> CustomStack.isInRegistry(itemId)).thenReturn(true);
+            server.getPluginManager().callEvent(loaded);
+
+            ArgumentCaptor<Runnable> reload = ArgumentCaptor.forClass(Runnable.class);
+            verify(sch).runTask(eq(plugin), reload.capture());
+            reload.getValue().run();
+
+            assertEquals(Integer.valueOf(7), addon.getBlockConfig().getValue(world, itemId));
+            assertNull(addon.getBlockConfig().getValue(world, unknownId));
+            verify(plugin).logError(unknownListing);
+            verify(plugin, never()).logError("[Level] Unknown listing in blocks section: " + itemId);
+        }
+    }
 
 	/**
 	 * Test method for {@link world.bentobox.level.Level#isZeroingDisabled(org.bukkit.World)}.

@@ -14,24 +14,33 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.scheduler.BukkitTask;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 
+import dev.lone.itemsadder.api.CustomStack;
 import world.bentobox.bentobox.api.flags.Flag;
 import world.bentobox.bentobox.api.user.User;
+import world.bentobox.bentobox.hooks.ItemsAdderHook;
 import world.bentobox.level.CommonTestSetup;
 import world.bentobox.level.Level;
 import world.bentobox.level.LevelsManager;
@@ -151,6 +160,50 @@ class IslandDonateCommandTest extends CommonTestSetup {
 
         assertFalse(cmd.execute(user, "donate", List.of("hand")));
         verify(user).sendMessage("island.donate.hand.not-block");
+    }
+
+    @Test
+    void testConfirmedHandDonationOfNonPlaceableItemsAdderItem(@TempDir Path tempDir) throws IOException {
+        String itemId = "test_pack:donation_token";
+        ItemStack paper = mock(ItemStack.class);
+        when(paper.getType()).thenReturn(Material.PAPER);
+        when(paper.getAmount()).thenReturn(2);
+        when(inventory.getItemInMainHand()).thenReturn(paper);
+        when(addon.isItemsAdder()).thenReturn(true);
+        when(addon.getCustomBlockId(paper)).thenCallRealMethod();
+
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("blocks." + itemId, 7);
+
+        try (MockedStatic<ItemsAdderHook> hook = mockStatic(ItemsAdderHook.class);
+                MockedStatic<CustomStack> customItems = mockStatic(CustomStack.class)) {
+            hook.when(() -> ItemsAdderHook.isInRegistry(itemId)).thenReturn(false);
+            hook.when(() -> ItemsAdderHook.getNamespacedId(paper)).thenReturn(Optional.of(itemId));
+            customItems.when(() -> CustomStack.isInRegistry(itemId)).thenReturn(true);
+            BlockConfig donationValues = new BlockConfig(addon, config, tempDir.resolve("blockconfig.yml").toFile());
+            when(addon.getBlockConfig()).thenReturn(donationValues);
+
+            when(user.getTranslation(eq("island.donate.hand.confirm-prompt"), any(String[].class)))
+                    .thenReturn("Confirm donation");
+            plugin.getSettings().setDialogConfirmations(false);
+            BukkitTask timeout = mock(BukkitTask.class);
+            when(sch.runTaskLater(eq(plugin), any(Runnable.class), anyLong())).thenReturn(timeout);
+
+            List<String> args = List.of("hand", "1");
+            assertTrue(cmd.execute(user, "donate", args));
+            verify(paper, never()).setAmount(anyInt());
+            verify(manager, never()).donateBlocks(any(), any(UUID.class), anyString(), anyInt(), anyLong());
+
+            assertTrue(cmd.execute(user, "donate", args));
+            verify(timeout).cancel();
+            ArgumentCaptor<Runnable> confirmation = ArgumentCaptor.forClass(Runnable.class);
+            verify(sch).runTask(eq(plugin), confirmation.capture());
+            confirmation.getValue().run();
+
+            verify(paper).setAmount(1);
+            verify(manager).donateBlocks(island, uuid, itemId, 1, 7L);
+            verify(manager).recalculateAfterDonation(island);
+        }
     }
 
     @Test
