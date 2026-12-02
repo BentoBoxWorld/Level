@@ -12,12 +12,16 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.Nullable;
 
 import com.nexomc.nexo.api.NexoItems;
+
+import dev.lone.itemsadder.api.Events.ItemsAdderLoadDataEvent;
 
 import world.bentobox.bentobox.api.addons.Addon;
 import world.bentobox.bentobox.api.addons.GameModeAddon;
@@ -75,7 +79,7 @@ public class Level extends Addon {
     // Settings
     private ConfigSettings settings;
     private Config<ConfigSettings> configObject = new Config<>(this, ConfigSettings.class);
-    private BlockConfig blockConfig;
+    private volatile BlockConfig blockConfig;
     private Pipeliner pipeliner;
     private LevelsManager manager;
     private boolean stackersEnabled;
@@ -128,6 +132,9 @@ public class Level extends Addon {
     @Override
     public void allLoaded() {
         super.allLoaded();
+        if (isItemsAdder()) {
+            registerItemsAdderDataListener();
+        }
         loadBlockSettings();
         initializePipelineAndManager();
         registerAllListeners();
@@ -301,6 +308,19 @@ public class Level extends Addon {
         }
     }
 
+    private void registerItemsAdderDataListener() {
+        registerListener(new Listener() {
+            @EventHandler
+            public void onDataLoaded(ItemsAdderLoadDataEvent event) {
+                Bukkit.getScheduler().runTask(getPlugin(), () -> {
+                    if (isEnabled() && isItemsAdder()) {
+                        loadBlockSettings();
+                    }
+                });
+            }
+        });
+    }
+
     private void loadBlockSettings() {
         // Save the default blockconfig.yml
         this.saveResource("blockconfig.yml", false);
@@ -312,9 +332,12 @@ public class Level extends Addon {
             // Load the block config class
             blockConfig = new BlockConfig(this, blockValues, file);
         } catch (IOException | InvalidConfigurationException e) {
-            // Disable
-            logError("Level blockconfig.yml settings could not load! Addon disabled.");
-            setState(State.DISABLED);
+            if (blockConfig == null) {
+                logError("Level blockconfig.yml settings could not load! Addon disabled.");
+                setState(State.DISABLED);
+            } else {
+                logError("Level blockconfig.yml could not be reloaded. Keeping the last valid configuration.");
+            }
         }
 
     }

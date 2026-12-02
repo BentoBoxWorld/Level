@@ -23,9 +23,9 @@ import com.nexomc.nexo.api.NexoItems;
 
 import world.bentobox.bentobox.BentoBox;
 import world.bentobox.bentobox.hooks.CraftEngineHook;
-import world.bentobox.bentobox.hooks.ItemsAdderHook;
 import world.bentobox.bentobox.hooks.OraxenHook;
 import world.bentobox.level.Level;
+import world.bentobox.level.util.ItemsAdderItems;
 
 /**
  * Contains all the block values, limits and world differences
@@ -72,7 +72,7 @@ public class BlockConfig {
                     // Store for lookup
                     this.blockValues.put(key.toLowerCase(Locale.ENGLISH), blocks.getInt(key));
                 } else {
-                    addon.logError("Unknown listing in blocks section: " + key);
+                    reportUnknownListing(key);
                 }
             }
             // Add missing items to the list
@@ -112,12 +112,20 @@ public class BlockConfig {
         if (key.startsWith("nexo:") && addon.isNexo()) {
             return NexoItems.exists(key.substring(5));
         }
-        // Check ItemsAdder
-        if (addon.isItemsAdder() && ItemsAdderHook.isInRegistry(key)) {
+        // Donation items can also be ItemsAdder items with no placed block.
+        if (addon.isItemsAdder() && ItemsAdderItems.isRegistered(key)) {
             return true;
         }
         // Check CraftEngine — block IDs are already namespaced (e.g. "mynamespace:my_block")
         return addon.isCraftEngine() && CraftEngineHook.exists(key);
+    }
+
+    private void reportUnknownListing(String key) {
+        // ItemsAdder loads its registry asynchronously. Level reads the file again on its data event.
+        if (addon.isItemsAdder() && ItemsAdderItems.isAwaitingRegistry(key)) {
+            return;
+        }
+        addon.logError("Unknown listing in blocks section: " + key);
     }
 
     private boolean isSpawner(String key) {
@@ -176,7 +184,7 @@ public class BlockConfig {
                         // Store for lookup
                         values.put(key, blocks.getInt(key));
                     } else {
-                        addon.logError("Unknown listing in blocks section: " + key);
+                        reportUnknownListing(key);
                     }
                 }
                 worldBlockValues.put(bWorld, values);
