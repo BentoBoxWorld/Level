@@ -32,9 +32,11 @@ public class UltimateStackerCalc {
             if (belowSeaLevel) {
                 results.underWaterBlockCount.addAndGet((long) amount * value);
                 results.uwCount.add(material);
+                results.uwPoints.merge(material, (long) amount * value, Long::sum);
             } else {
                 results.rawBlockCount.addAndGet((long) amount * value);
                 results.mdCount.add(material);
+                results.mdPoints.merge(material, (long) amount * value, Long::sum);
             }
         }
     }

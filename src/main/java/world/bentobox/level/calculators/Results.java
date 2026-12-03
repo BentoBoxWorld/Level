@@ -1,6 +1,8 @@
 package world.bentobox.level.calculators;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -42,6 +44,10 @@ public class Results {
      * Blocks not counted because they exceeded limits
      */
     final Multiset<Object> ofCount = HashMultiset.create();
+    // Points counted for each block type. Values can differ between worlds, so these
+    // are recorded as blocks are counted rather than worked out from the counts.
+    final Map<Object, Long> mdPoints = new ConcurrentHashMap<>();
+    final Map<Object, Long> uwPoints = new ConcurrentHashMap<>();
     // AtomicLong and AtomicInteger must be used because they are changed by multiple concurrent threads
     AtomicLong rawBlockCount = new AtomicLong(0);
     AtomicLong underWaterBlockCount = new AtomicLong(0);
