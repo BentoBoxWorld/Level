@@ -24,6 +24,7 @@ import com.nexomc.nexo.api.NexoItems;
 import world.bentobox.bentobox.BentoBox;
 import world.bentobox.bentobox.hooks.CraftEngineHook;
 import world.bentobox.bentobox.hooks.OraxenHook;
+import world.bentobox.bentobox.util.Util;
 import world.bentobox.level.Level;
 import world.bentobox.level.util.ItemsAdderItems;
 
@@ -222,10 +223,11 @@ public class BlockConfig {
     }
 
     /**
-     * Retrieves the value associated with a block in the specified world,
-     * using world-specific settings if available, or falling back to baseline values.
+     * Retrieves the value associated with a block in the specified world.
+     * Values set for that world are used first. For a nether or end world, values
+     * set for its overworld are used next. Otherwise the baseline value is used.
      *
-     * @param world the world context
+     * @param world the world the block is in
      * @param obj   the object representing the entity type or material
      * @return the corresponding value, or null if no value is configured
      */
@@ -246,15 +248,21 @@ public class BlockConfig {
         }
 
         // Try to get the world-specific value first
-        Map<String, Integer> worldValues = getWorldBlockValues().get(world);
-        if (worldValues != null) {
-            Integer value = worldValues.get(key);
-            if (value != null) {
-                return value;
+        Integer value = getWorldValue(world, key);
+        if (value == null && world != null && world.getEnvironment() != World.Environment.NORMAL) {
+            // Nether and end use the overworld's values unless they have their own
+            World overWorld = Util.getWorld(world);
+            if (overWorld != null && !overWorld.equals(world)) {
+                value = getWorldValue(overWorld, key);
             }
         }
         // Fall back to the baseline value
-        return getBlockValues().get(key);
+        return value != null ? value : getBlockValues().get(key);
+    }
+
+    private Integer getWorldValue(World world, String key) {
+        Map<String, Integer> worldValues = getWorldBlockValues().get(world);
+        return worldValues == null ? null : worldValues.get(key);
     }
 
     /**
