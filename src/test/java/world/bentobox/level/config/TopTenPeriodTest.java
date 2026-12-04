@@ -58,11 +58,11 @@ class TopTenPeriodTest {
     @Test
     void testDefaultViewFallsBackWhenUntracked() {
         ConfigSettings settings = new ConfigSettings();
-        assertEquals(TopTenView.ALL_TIME, settings.getTopTenDefaultView());
-        settings.setTopTenDefaultView(TopTenView.LAST_MONTH);
-        assertEquals(TopTenView.LAST_MONTH, settings.getTopTenDefaultView());
-        settings.setTopTenDefaultView(TopTenView.YESTERDAY);
+        assertEquals(TopTenView.ALL_TIME, settings.getDefaultTopTenView());
+        settings.setTopTenDefaultView("LAST_MONTH");
+        assertEquals(TopTenView.LAST_MONTH, settings.getDefaultTopTenView());
+        settings.setTopTenDefaultView("YESTERDAY");
         // Daily is not tracked by default
-        assertEquals(TopTenView.ALL_TIME, settings.getTopTenDefaultView());
+        assertEquals(TopTenView.ALL_TIME, settings.getDefaultTopTenView());
     }
 }

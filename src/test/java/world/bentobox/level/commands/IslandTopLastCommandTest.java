@@ -45,8 +45,8 @@ class IslandTopLastCommandTest extends CommonTestSetup {
         settings = new ConfigSettings();
         when(addon.getSettings()).thenReturn(settings);
         when(addon.getManager()).thenReturn(manager);
-        when(manager.getTrackedPeriods()).thenAnswer(i -> settings.getTopTenPeriods());
-        when(manager.isTracked(any())).thenAnswer(i -> settings.getTopTenPeriods().contains(i.getArgument(0)));
+        when(manager.getTrackedPeriods()).thenAnswer(i -> settings.getTrackedTopTenPeriods());
+        when(manager.isTracked(any())).thenAnswer(i -> settings.getTrackedTopTenPeriods().contains(i.getArgument(0)));
         cmd = new IslandTopLastCommand(addon, ic);
     }
 
@@ -70,13 +70,13 @@ class IslandTopLastCommandTest extends CommonTestSetup {
 
     @Test
     void testNoArgsUsesLastDefaultView() {
-        settings.setTopTenDefaultView(TopTenView.LAST_WEEK);
+        settings.setTopTenDefaultView("LAST_WEEK");
         verifyOpened(Collections.emptyList(), TopTenView.LAST_WEEK);
     }
 
     @Test
     void testNoArgsWeeklyOnly() {
-        settings.setTopTenPeriods(List.of(TopTenPeriod.WEEKLY));
+        settings.setTopTenPeriods(List.of("WEEKLY"));
         verifyOpened(Collections.emptyList(), TopTenView.LAST_WEEK);
     }
 

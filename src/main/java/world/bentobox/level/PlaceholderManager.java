@@ -349,7 +349,7 @@ public class PlaceholderManager {
     private void registerPeriodPlaceholders(PlaceholdersManager bpm, GameModeAddon gm) {
         String prefix = gm.getDescription().getName().toLowerCase();
         World world = gm.getOverWorld();
-        for (TopTenPeriod period : addon.getSettings().getTopTenPeriods()) {
+        for (TopTenPeriod period : addon.getSettings().getTrackedTopTenPeriods()) {
             String key = period.getKey();
             // Current period id, e.g. 2026-12
             bpm.registerPlaceholder(addon, prefix + "_" + key + "_period",
