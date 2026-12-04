@@ -57,7 +57,7 @@
         <mock-bukkit.version>4.119.0</mock-bukkit.version>
         <!-- More visible way how to change dependency versions -->
         <paper.version>26.3.build.231-stable</paper.version>
-        <bentobox.version>3.25.0-SNAPSHOT</bentobox.version>
+        <bentobox.version>3.25.1</bentobox.version>
         <!-- Warps addon version -->
         <warps.version>1.12.0</warps.version>
         <!-- Visit addon version -->
