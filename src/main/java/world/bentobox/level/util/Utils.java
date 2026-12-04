@@ -25,7 +25,6 @@ import com.nexomc.nexo.api.NexoItems;
 import world.bentobox.bentobox.BentoBox;
 import world.bentobox.bentobox.api.user.User;
 import world.bentobox.bentobox.hooks.CraftEngineHook;
-import world.bentobox.bentobox.hooks.ItemsAdderHook;
 import world.bentobox.bentobox.hooks.LangUtilsHook;
 import world.bentobox.bentobox.hooks.OraxenHook;
 import world.bentobox.level.Level;
@@ -277,8 +276,8 @@ public class Utils
             com.nexomc.nexo.items.ItemBuilder nexoBuilder = NexoItems.itemFromId(id.substring(5));
             return nexoBuilder != null ? Optional.of(nexoBuilder.build()) : Optional.empty();
         }
-        if (addon.isItemsAdder() && ItemsAdderHook.isInRegistry(id)) {
-            return ItemsAdderHook.getItemStack(id);
+        if (addon.isItemsAdder() && ItemsAdderItems.isRegistered(id)) {
+            return ItemsAdderItems.getItemStack(id);
         }
         if (addon.isCraftEngine()) {
             return CraftEngineHook.getItemStack(id);

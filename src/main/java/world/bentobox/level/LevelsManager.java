@@ -4,11 +4,15 @@ import java.io.IOException;
 import java.math.BigInteger;
 import java.text.DecimalFormat;
 import java.text.ParseException;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.AbstractMap;
+import java.util.EnumMap;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
@@ -30,9 +34,12 @@ import world.bentobox.bentobox.database.Database;
 import world.bentobox.bentobox.database.objects.Island;
 import world.bentobox.level.calculators.EquationEvaluator;
 import world.bentobox.level.calculators.Results;
+import world.bentobox.level.config.TopTenPeriod;
 import world.bentobox.level.events.IslandLevelCalculatedEvent;
 import world.bentobox.level.events.IslandPreLevelEvent;
+import world.bentobox.level.events.TopTenPeriodEndedEvent;
 import world.bentobox.level.objects.IslandLevels;
+import world.bentobox.level.objects.PeriodTopTen;
 import world.bentobox.level.objects.TopTenData;
 import world.bentobox.level.util.CachedData;
 
@@ -51,12 +58,25 @@ public class LevelsManager {
     // Cache for top tens
     private Map<World, CachedData> cache = new HashMap<>();
 
+    // ---- Periodic top ten ----
+    // Database handler for the final standings of past periods
+    private final Database<PeriodTopTen> periodHandler;
+    // Levels gained in the current period. Period -> world -> island unique id -> gain
+    private final Map<TopTenPeriod, Map<World, Map<String, Long>>> periodGains = new ConcurrentHashMap<>();
+    // Final standings of the most recent finished period. Period -> world -> standings
+    private final Map<TopTenPeriod, Map<World, PeriodTopTen>> lastPeriods = new ConcurrentHashMap<>();
+    // The period id that periodGains holds for each period type
+    private final Map<TopTenPeriod, String> trackedPeriods = new EnumMap<>(TopTenPeriod.class);
+    // Clock used to work out the current period. Replaceable for testing.
+    private Clock clock = Clock.systemDefaultZone();
+
     public LevelsManager(Level addon) {
         this.addon = addon;
         // Get the BentoBox database
         // Set up the database handler to store and retrieve data
         // Note that these are saved by the BentoBox database
         handler = new Database<>(addon, IslandLevels.class);
+        periodHandler = new Database<>(addon, PeriodTopTen.class);
         
         // Initialize the cache
         levelsCache = new HashMap<>();
@@ -453,7 +473,8 @@ public class LevelsManager {
         topTenLists.clear();
         Bukkit.getScheduler().runTaskAsynchronously(addon.getPlugin(), () -> {
             addon.log("Generating rankings");
-            handler.loadObjects().forEach(il -> {
+            List<IslandLevels> records = handler.loadObjects();
+            records.forEach(il -> {
                 if (il.getLevel() > 0) {
                     // Load islands, but don't cache them
                     addon.getIslands().getIslandById(il.getUniqueId(), false)
@@ -461,6 +482,7 @@ public class LevelsManager {
                 }
             });
             topTenLists.keySet().forEach(w -> addon.log("Generated rankings for " + w.getName()));
+            loadPeriodRankings(records);
         });
     }
 
@@ -476,6 +498,12 @@ public class LevelsManager {
             // Invalidate the cache because of this deletion
             cache.remove(world);
         }
+        periodGains.values().forEach(m -> {
+            Map<String, Long> gains = m.get(world);
+            if (gains != null) {
+                gains.remove(uuid);
+            }
+        });
     }
 
     /**
@@ -502,10 +530,12 @@ public class LevelsManager {
         if (island != null) {
             String id = island.getUniqueId();
             IslandLevels il = levelsCache.computeIfAbsent(id, IslandLevels::new);
+            startPeriod(il);
             il.setLevel(lv);
             handler.saveObjectAsync(levelsCache.get(id));
             // Update TopTen
             addToTopTen(island, levelsCache.get(id).getLevel());
+            updatePeriodGain(island, il);
         }
     }
 
@@ -521,6 +551,7 @@ public class LevelsManager {
         if (island == null)
             return;
         IslandLevels ld = levelsCache.computeIfAbsent(island.getUniqueId(), IslandLevels::new);
+        startPeriod(ld);
         ld.setLevel(r.getLevel());
         ld.setUwCount(Maps.asMap(r.getUwCount().elementSet(), elem -> r.getUwCount().count(elem)));
         ld.setMdCount(Maps.asMap(r.getMdCount().elementSet(), elem -> r.getMdCount().count(elem)));
@@ -530,6 +561,266 @@ public class LevelsManager {
         handler.saveObjectAsync(ld);
         // Update TopTen
         addToTopTen(island, ld.getLevel());
+        updatePeriodGain(island, ld);
+    }
+
+    // ---- Periodic top tens ----
+
+    /**
+     * Set the clock used to work out the current periods. For testing.
+     * @param clock clock
+     */
+    void setClock(Clock clock) {
+        this.clock = clock;
+    }
+
+    /**
+     * @return the tracked periods, from the config
+     */
+    public List<TopTenPeriod> getTrackedPeriods() {
+        return addon.getSettings().getTrackedTopTenPeriods();
+    }
+
+    /**
+     * @param period period type
+     * @return true if this period is tracked
+     */
+    public boolean isTracked(@Nullable TopTenPeriod period) {
+        return period != null && getTrackedPeriods().contains(period);
+    }
+
+    /**
+     * Get the id of the current period, e.g. 2026-12 for a monthly period
+     * @param period period type
+     * @return period id
+     */
+    @NonNull
+    public String getCurrentPeriodId(@NonNull TopTenPeriod period) {
+        return period.getPeriodId(LocalDate.now(clock));
+    }
+
+    /**
+     * Start new periods on this island's data if needed. Must be called before the
+     * level is changed so that the level at the start of each period is kept.
+     * @param ld island levels data
+     */
+    private void startPeriod(IslandLevels ld) {
+        List<TopTenPeriod> periods = getTrackedPeriods();
+        if (!periods.isEmpty()) {
+            checkPeriodRollover();
+            periods.forEach(p -> ld.startPeriod(p, getCurrentPeriodId(p)));
+        }
+    }
+
+    /**
+     * Update the island's entries in the periodic rankings
+     * @param island island
+     * @param ld island levels data
+     */
+    private void updatePeriodGain(Island island, IslandLevels ld) {
+        if (island.getWorld() == null) {
+            return;
+        }
+        boolean ranked = island.getOwner() != null && hasTopTenPerm(island.getWorld(), island.getOwner());
+        for (TopTenPeriod p : getTrackedPeriods()) {
+            Map<String, Long> gains = periodGains.computeIfAbsent(p, k -> new ConcurrentHashMap<>())
+                    .computeIfAbsent(island.getWorld(), k -> new ConcurrentHashMap<>());
+            if (ranked) {
+                gains.put(island.getUniqueId(), ld.getPeriodGain(p, getCurrentPeriodId(p)));
+            } else {
+                gains.remove(island.getUniqueId());
+            }
+        }
+    }
+
+    /**
+     * Ends any tracked period that is over. The final standings are saved, logged,
+     * announced with {@link TopTenPeriodEndedEvent} and rewarded. Called regularly
+     * by a timer and before any level change.
+     */
+    public synchronized void checkPeriodRollover() {
+        for (TopTenPeriod p : getTrackedPeriods()) {
+            String current = getCurrentPeriodId(p);
+            String tracked = trackedPeriods.get(p);
+            if (current.equals(tracked)) {
+                continue;
+            }
+            Map<World, Map<String, Long>> gains = periodGains.computeIfAbsent(p, k -> new ConcurrentHashMap<>());
+            if (tracked != null) {
+                new HashMap<>(gains).forEach((world, g) -> endPeriod(world, p, tracked, g));
+            }
+            gains.clear();
+            trackedPeriods.put(p, current);
+        }
+    }
+
+    /**
+     * Build the periodic rankings from the database. If the server was offline when
+     * a period ended, that period is ended now.
+     * @param records all island levels records
+     */
+    void loadPeriodRankings(List<IslandLevels> records) {
+        List<TopTenPeriod> periods = getTrackedPeriods();
+        if (periods.isEmpty()) {
+            return;
+        }
+        // Load the final standings of past periods, keeping the latest for each world
+        periodHandler.loadObjects().forEach(p -> {
+            World world = p.getWorldName() == null ? null : Bukkit.getWorld(p.getWorldName());
+            if (world != null && p.getPeriodId() != null && p.getPeriod() != null) {
+                lastPeriods.computeIfAbsent(p.getPeriod(), k -> new ConcurrentHashMap<>()).merge(world, p,
+                        (a, b) -> a.getPeriodId().compareTo(b.getPeriodId()) >= 0 ? a : b);
+            }
+        });
+        for (TopTenPeriod period : periods) {
+            loadPeriodRanking(period, records);
+        }
+        checkPeriodRollover();
+    }
+
+    private void loadPeriodRanking(TopTenPeriod period, List<IslandLevels> records) {
+        String current = getCurrentPeriodId(period);
+        // The most recent period before this one that has island data
+        String previous = records.stream().map(il -> il.getPeriodIds().get(period.name()))
+                .filter(id -> id != null && !id.equals(current)).max(String::compareTo).orElse(null);
+        Map<World, Map<String, Long>> currentGains = new HashMap<>();
+        Map<World, Map<String, Long>> previousGains = new HashMap<>();
+        for (IslandLevels il : records) {
+            String id = il.getPeriodIds().get(period.name());
+            Map<World, Map<String, Long>> target = current.equals(id) ? currentGains
+                    : previous != null && previous.equals(id) ? previousGains : null;
+            if (target != null) {
+                addon.getIslands().getIslandById(il.getUniqueId(), false)
+                .filter(i -> i.getWorld() != null && i.getOwner() != null)
+                .ifPresent(i -> target.computeIfAbsent(i.getWorld(), k -> new HashMap<>())
+                        .put(i.getUniqueId(), il.getPeriodGain(period, id)));
+            }
+        }
+        synchronized (this) {
+            // End the previous period if it was not ended while the server was running
+            if (previous != null) {
+                previousGains.forEach((world, gains) -> {
+                    PeriodTopTen last = getLastPeriod(period, world);
+                    if (last == null || last.getPeriodId().compareTo(previous) < 0) {
+                        endPeriod(world, period, previous, gains);
+                    }
+                });
+            }
+            trackedPeriods.putIfAbsent(period, current);
+            if (current.equals(trackedPeriods.get(period))) {
+                // Gains from calculations made since startup take priority
+                Map<World, Map<String, Long>> live = periodGains.computeIfAbsent(period, k -> new ConcurrentHashMap<>());
+                currentGains.forEach((world, gains) -> {
+                    Map<String, Long> map = live.computeIfAbsent(world, k -> new ConcurrentHashMap<>());
+                    gains.forEach(map::putIfAbsent);
+                });
+            }
+        }
+    }
+
+    /**
+     * Save, log, announce and reward the final standings of a period
+     * @param world world
+     * @param period period type
+     * @param periodId the period that ended
+     * @param gains island unique id -> levels gained
+     */
+    private void endPeriod(World world, TopTenPeriod period, String periodId, Map<String, Long> gains) {
+        List<PeriodTopTen.Entry> ranking = rankGains(world, gains, Level.TEN).entrySet().stream().map(en -> {
+            UUID owner = addon.getIslands().getIslandById(en.getKey()).map(Island::getOwner).orElse(null);
+            return new PeriodTopTen.Entry(en.getKey(), owner == null ? null : owner.toString(),
+                    owner == null ? null : addon.getPlayers().getName(owner), en.getValue());
+        }).toList();
+        PeriodTopTen result = new PeriodTopTen(world.getName(), period, periodId, ranking);
+        periodHandler.saveObjectAsync(result);
+        lastPeriods.computeIfAbsent(period, k -> new ConcurrentHashMap<>()).put(world, result);
+        addon.log("The " + period.getKey() + " top ten for " + periodId + " in " + world.getName() + " has ended.");
+        for (int i = 0; i < ranking.size(); i++) {
+            PeriodTopTen.Entry e = ranking.get(i);
+            addon.log((i + 1) + ". " + Objects.requireNonNullElse(e.ownerName(), "") + " +" + e.gain());
+        }
+        Bukkit.getPluginManager().callEvent(new TopTenPeriodEndedEvent(world, period, periodId, ranking));
+        if (addon.getRewardsManager() != null) {
+            addon.getRewardsManager().giveRewards(world, result);
+        }
+    }
+
+    /**
+     * Sort gains, dropping islands that gained nothing, no longer exist, have no
+     * owner or whose owner may not be in the top ten
+     * @param world world
+     * @param gains island unique id -> gain
+     * @param size maximum entries
+     * @return sorted map, highest gain first
+     */
+    private Map<String, Long> rankGains(World world, Map<String, Long> gains, int size) {
+        return gains.entrySet().stream().filter(en -> en.getValue() > 0)
+                .filter(en -> addon.getIslands().getIslandById(en.getKey())
+                        .filter(i -> i.getOwner() != null && hasTopTenPerm(world, i.getOwner())).isPresent())
+                .sorted(Collections.reverseOrder(Map.Entry.comparingByValue())).limit(size)
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (e1, e2) -> e1, LinkedHashMap::new));
+    }
+
+    /**
+     * Get the top islands by levels gained in the current period
+     * @param period period type
+     * @param world world
+     * @param size maximum entries
+     * @return sorted map of island unique id to gain, highest first. Empty if not tracked.
+     */
+    @NonNull
+    public Map<String, Long> getPeriodTopTen(@NonNull TopTenPeriod period, @NonNull World world, int size) {
+        if (!isTracked(period)) {
+            return Collections.emptyMap();
+        }
+        checkPeriodRollover();
+        return Collections.unmodifiableMap(rankGains(world,
+                periodGains.getOrDefault(period, Collections.emptyMap()).getOrDefault(world, Collections.emptyMap()),
+                size));
+    }
+
+    /**
+     * Get the levels gained in the current period by the island of a player
+     * @param period period type
+     * @param world world
+     * @param uuid player UUID
+     * @return levels gained, or 0 if unknown or not tracked
+     */
+    public long getPeriodGain(@NonNull TopTenPeriod period, @NonNull World world, @Nullable UUID uuid) {
+        if (uuid == null || !isTracked(period)) {
+            return 0L;
+        }
+        Island island = addon.getIslands().getIsland(world, uuid);
+        return island == null ? 0L : getLevelsData(island).getPeriodGain(period, getCurrentPeriodId(period));
+    }
+
+    /**
+     * Get the rank of a player's island by levels gained in the current period
+     * @param period period type
+     * @param world world
+     * @param uuid player UUID
+     * @return rank where 1 is the top, or 0 if the island has not gained any levels
+     */
+    public int getPeriodRank(@NonNull TopTenPeriod period, @NonNull World world, @Nullable UUID uuid) {
+        long gain = getPeriodGain(period, world, uuid);
+        if (gain <= 0) {
+            return 0;
+        }
+        checkPeriodRollover();
+        return (int) periodGains.getOrDefault(period, Collections.emptyMap())
+                .getOrDefault(world, Collections.emptyMap()).values().stream().filter(g -> g > gain).count() + 1;
+    }
+
+    /**
+     * Get the final standings of the most recent finished period
+     * @param period period type
+     * @param world world
+     * @return standings, or null if no period has ended yet
+     */
+    @Nullable
+    public PeriodTopTen getLastPeriod(@NonNull TopTenPeriod period, @NonNull World world) {
+        Map<World, PeriodTopTen> map = lastPeriods.get(period);
+        return map == null ? null : map.get(world);
     }
 
     /**

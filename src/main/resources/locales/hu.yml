@@ -80,6 +80,9 @@ island:
     description: "megmutatja a szigeted blokkjainak részleteit"
   top:
     description: Top Tíz lista megtekintése
+    last:
+      parameters: "[day|week|month]"
+      description: "az utolsó nap, hét vagy hónap végső Top Tíz listájának megtekintése"
     gui-title: "<green>Top Tíz"
     gui-heading: "<gold>[name]: <aqua>[rank]"
     island-level: "<aqua>Level [level]"
@@ -110,8 +113,17 @@ level:
   gui:
     titles:
       top: "<black><bold> Top Szigetek"
+      top-view: "<black><bold> Top Szigetek: [view]"
       detail-panel: "<black><bold> [name] szigete"
       value-panel: "<black><bold> Blokk Értékek"
+    views:
+      all-time: "Mindenkori"
+      today: "Ma"
+      yesterday: "Tegnap"
+      this-week: "Ez a hét"
+      last-week: "Múlt hét"
+      this-month: "Ez a hónap"
+      last-month: "Múlt hónap"
     buttons:
       island:
         empty: '<white><bold> [name]. hely'
@@ -128,6 +140,10 @@ level:
         unknown: "ismeretlen"
         place: "<gray><italic> [number]. <reset><gray> hely"
         level: "<gray> Szint: <italic> [number]"
+        period-gain: "<gray>Szerzett szintek: <italic>[number]"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: "<white><bold> [number] x [material]"
         description: |-
@@ -218,6 +234,7 @@ level:
       click-to-previous: "<yellow> Kattints <gray> az előző oldal megtekintéséhez."
       click-to-next: "<yellow> Kattints <gray> a következő oldal megtekintéséhez."
       click-to-select: "<yellow> Kattints <gray> a kiválasztáshoz."
+      showing: "<green>Most látható."
       left-click-to-cycle-up: "<yellow> Bal Kattintás <gray> a feljebb lépéshez."
       right-click-to-cycle-down: "<yellow> Jobb Kattintás <gray> a lejjebb lépéshez."
       left-click-to-change: "<yellow> Bal Kattintás <gray> a szerkesztéshez."

@@ -171,16 +171,28 @@ public class IslandLevelCalculator {
      * below sea level or not
      * 
      * @param namespacedId   - namespacedId of the block
+     * @param world         - world the block is in
      * @param belowSeaLevel - true if below sea level
      */
-    private void checkBlock(String namespacedId, boolean belowSeaLevel) {
-        int count = limitCountAndValue(namespacedId);
+    private void checkBlock(String namespacedId, World world, boolean belowSeaLevel) {
+        addBlock(namespacedId, limitCountAndValue(namespacedId, world), belowSeaLevel);
+    }
+
+    /**
+     * Add a counted block and its points to the results
+     * @param obj block identifier
+     * @param points points the block is worth
+     * @param belowSeaLevel - true if below sea level
+     */
+    private void addBlock(Object obj, int points, boolean belowSeaLevel) {
         if (belowSeaLevel) {
-            results.underWaterBlockCount.addAndGet(count);
-            results.uwCount.add(namespacedId);
+            results.underWaterBlockCount.addAndGet(points);
+            results.uwCount.add(obj);
+            results.uwPoints.merge(obj, (long) points, Long::sum);
         } else {
-            results.rawBlockCount.addAndGet(count);
-            results.mdCount.add(namespacedId);
+            results.rawBlockCount.addAndGet(points);
+            results.mdCount.add(obj);
+            results.mdPoints.merge(obj, (long) points, Long::sum);
         }
     }
 
@@ -189,37 +201,23 @@ public class IslandLevelCalculator {
      * below sea level or not
      * 
      * @param mat           - material of the block
+     * @param world         - world the block is in
      * @param belowSeaLevel - true if below sea level
      */
-    private void checkBlock(Material mat, boolean belowSeaLevel) {
-        int count = limitCountAndValue(mat);
-        if (belowSeaLevel) {
-            results.underWaterBlockCount.addAndGet(count);
-            results.uwCount.add(mat);
-        } else {
-            results.rawBlockCount.addAndGet(count);
-            results.mdCount.add(mat);
-        }
+    private void checkBlock(Material mat, World world, boolean belowSeaLevel) {
+        addBlock(mat, limitCountAndValue(mat, world), belowSeaLevel);
     }
 
     /**
      * Adds value to the results based on the material and whether the block is
      * below sea level or not
      * 
-     * @param mat           - material of the block
+     * @param et            - entity type of the spawner
+     * @param world         - world the spawner is in
      * @param belowSeaLevel - true if below sea level
      */
-    private void checkSpawner(EntityType et, boolean belowSeaLevel) {
-        Integer count = limitCountAndValue(et);
-        if (count != null) {
-            if (belowSeaLevel) {
-                results.underWaterBlockCount.addAndGet(count);
-                results.uwCount.add(et);
-            } else {
-                results.rawBlockCount.addAndGet(count);
-                results.mdCount.add(et);
-            }
-        }
+    private void checkSpawner(EntityType et, World world, boolean belowSeaLevel) {
+        addBlock(et, limitCountAndValue(et, world), belowSeaLevel);
     }
 
     /**
@@ -296,11 +294,11 @@ public class IslandLevelCalculator {
             reportLines.add("Underwater block count (Multiplier = x" + addon.getSettings().getUnderWaterMultiplier()
                     + ") value");
             reportLines.add("Total number of underwater blocks = " + String.format("%,d", results.uwCount.size()));
-            reportLines.addAll(sortedReport(total, results.uwCount));
+            reportLines.addAll(sortedReport(total, results.uwCount, results.uwPoints));
         }
         reportLines.add("Regular block count");
         reportLines.add("Total number of blocks = " + String.format("%,d", results.mdCount.size()));
-        reportLines.addAll(sortedReport(total, results.mdCount));
+        reportLines.addAll(sortedReport(total, results.mdCount, results.mdPoints));
 
         reportLines.add(
                 "Blocks not counted because they exceeded limits: " + String.format("%,d", results.ofCount.size()));
@@ -347,13 +345,15 @@ public class IslandLevelCalculator {
     }
 
     /**
-     * Get value of a material World blocks trump regular block values
+     * Get value of a material. Values for the block's world trump values for its
+     * overworld, which trump regular block values. See BlockConfig#getValue.
      * 
      * @param obj - Material, EntityType, or NamespacedId to check
+     * @param world - world the block is in
      * @return value
      */
-    private int getValue(Object obj) {
-        Integer value = addon.getBlockConfig().getValue(island.getWorld(), obj);
+    private int getValue(Object obj, World world) {
+        Integer value = addon.getBlockConfig().getValue(world, obj);
         if (value == null) {
             // Not in config
             results.ncCount.add(obj);
@@ -420,7 +420,7 @@ public class IslandLevelCalculator {
                 boolean belowSeaLevel = seaHeight > 0 && e.getLocation().getY() <= seaHeight;
                 // Check block once because the base block will be counted in the chunk snapshot
                 for (int _x = 0; _x < e.getStackSize() - 1; _x++) {
-                    checkBlock(e.getBlock().getType(), belowSeaLevel);
+                    checkBlock(e.getBlock().getType(), chunk.getWorld(), belowSeaLevel);
                 }
             });
         }
@@ -432,9 +432,10 @@ public class IslandLevelCalculator {
      * If the object is not a Material or EntityType, or if it has exceeded its limit, 0 is returned.
      *
      * @param obj A Material or EntityType
+     * @param world the world the block is in, used for world-specific values
      * @return The object's value if within limit, otherwise 0.
      */
-    private int limitCountAndValue(Object obj) {
+    private int limitCountAndValue(Object obj, World world) {
         // Only process if obj is a Material or EntityType
         if (!(obj instanceof Material) && !(obj instanceof EntityType) && !(obj instanceof String)) {
             return 0;
@@ -442,7 +443,7 @@ public class IslandLevelCalculator {
         // Get the limit of any particular material or entity type
         Integer limit = addon.getBlockConfig().getLimit(obj);
         if (limit == null) {
-            return getValue(obj);
+            return getValue(obj, world);
         }
         int count = limitCount.getOrDefault(obj, 0);
         if (count > limit) {
@@ -451,7 +452,7 @@ public class IslandLevelCalculator {
             return 0;
         }
         limitCount.put(obj, count + 1);
-        return getValue(obj);
+        return getValue(obj, world);
     }
 
     /**
@@ -468,19 +469,19 @@ public class IslandLevelCalculator {
                     if (aChest != null && aChest.getChestType().getName().equals("NORMAL")) {
                         aChest.getPages().stream().map(ChestPage::getItems).forEach(c -> {
                             for (Object i : c) {
-                                countItemStack((ItemStack) i);
+                                countItemStack((ItemStack) i, chunk.getWorld());
                             }
                         });
                         continue;
                     }
                 }
                 // Regular chest
-                container.getSnapshotInventory().forEach(this::countItemStack);
+                container.getSnapshotInventory().forEach(i -> countItemStack(i, chunk.getWorld()));
             }
         }
     }
 
-    private void countItemStack(ItemStack i) {
+    private void countItemStack(ItemStack i, World world) {
         // Check Oraxen
         if (BentoBox.getInstance().getHooks().getHook("Oraxen").isPresent() && OraxenHook.exists(i)) {
             String id = OraxenHook.getIdByItem(i);
@@ -489,7 +490,7 @@ public class IslandLevelCalculator {
             }
             id = "oraxen:" + id;
             for (int c = 0; c < i.getAmount(); c++) {
-                checkBlock(id, false);
+                checkBlock(id, world, false);
             }
             return;
         }
@@ -501,7 +502,7 @@ public class IslandLevelCalculator {
             }
             id = "nexo:" + id;
             for (int c = 0; c < i.getAmount(); c++) {
-                checkBlock(id, false);
+                checkBlock(id, world, false);
             }
             return;
         }
@@ -513,10 +514,10 @@ public class IslandLevelCalculator {
             if (addon.getSettings().isIncludeShulkersInChest()
                     && i.getItemMeta() instanceof BlockStateMeta blockStateMeta
                     && blockStateMeta.getBlockState() instanceof ShulkerBox shulkerBox) {
-                shulkerBox.getSnapshotInventory().forEach(this::countItemStack);
+                shulkerBox.getSnapshotInventory().forEach(item -> countItemStack(item, world));
             }
 
-            checkBlock(i.getType(), false);
+            checkBlock(i.getType(), world, false);
         }
     }
 
@@ -633,7 +634,7 @@ public class IslandLevelCalculator {
 
             if (customBlockId != null) {
                 // If a custom block is found, count it and stop further processing for this block.
-                checkBlock(customBlockId, belowSeaLevel);
+                checkBlock(customBlockId, cp.world, belowSeaLevel);
                 return;
             }
         }
@@ -677,7 +678,7 @@ public class IslandLevelCalculator {
         }
         if (addon.isUltimateStackerEnabled()) {
             if (loc == null) loc = new Location(cp.world, globalX, y, globalZ);
-            UltimateStackerCalc.addStackers(m, loc, results, belowSeaLevel, limitCountAndValue(m));
+            UltimateStackerCalc.addStackers(m, loc, results, belowSeaLevel, limitCountAndValue(m, cp.world));
         }
 
         // === Slab Handling ===
@@ -685,14 +686,14 @@ public class IslandLevelCalculator {
         // as regular blocks. This logic prevents double-counting.
         if (blockData instanceof Slab slab && slab.getType() == Slab.Type.DOUBLE) {
             // This is a full block, so count it and we are done with it.
-            checkBlock(m, belowSeaLevel);
+            checkBlock(m, cp.world, belowSeaLevel);
             return;
         }
 
         // === Default Block Value Calculation ===
         // If the block is not a special case handled above (like a double slab),
         // count it as a regular block. This includes single slabs.
-        checkBlock(m, belowSeaLevel);
+        checkBlock(m, cp.world, belowSeaLevel);
     }
 
     /**
@@ -730,9 +731,9 @@ public class IslandLevelCalculator {
         return result;
     }
 
-    private Collection<String> sortedReport(int total, Multiset<Object> uwCount) {
+    private Collection<String> sortedReport(int total, Multiset<Object> counts, Map<Object, Long> points) {
         Collection<String> result = new ArrayList<>();
-        Iterable<Multiset.Entry<Object>> entriesSortedByCount = Multisets.copyHighestCountFirst(uwCount)
+        Iterable<Multiset.Entry<Object>> entriesSortedByCount = Multisets.copyHighestCountFirst(counts)
                 .entrySet();
         for (Entry<Object> en : entriesSortedByCount) {
 
@@ -749,9 +750,16 @@ public class IslandLevelCalculator {
                 value = Objects.requireNonNullElse(addon.getBlockConfig().getValue(island.getWorld(), str), 0);
             }
             int limit = addon.getBlockConfig().getLimit(en.getElement()) == null ? en.getCount() : Math.min(en.getCount(), addon.getBlockConfig().getLimit(en.getElement()));
-            result.add(name + ": " + String.format("%,d", en.getCount()) + " blocks x " + value + " = "
-                    + (value * limit));
-            total += (value * limit);
+            long expected = (long) value * limit;
+            long counted = points.getOrDefault(en.getElement(), expected);
+            if (counted == expected) {
+                result.add(name + ": " + String.format("%,d", en.getCount()) + " blocks x " + value + " = " + counted);
+            } else {
+                // Some of these blocks are in a world with its own value, e.g. the nether
+                result.add(name + ": " + String.format("%,d", en.getCount()) + " blocks = " + counted
+                        + " (value varies by world)");
+            }
+            total += counted;
 
         }
         result.add("Subtotal = " + total);
@@ -894,10 +902,10 @@ public class IslandLevelCalculator {
                 if (en.getKey().getBlock().getType() == Material.SPAWNER) {
                     EntityType et = ((CreatureSpawner) en.getKey().getBlock().getState()).getSpawnedType();
                     if (et != null) {
-                        checkSpawner(et, en.getValue());
+                        checkSpawner(et, en.getKey().getWorld(), en.getValue());
                     } else {
                         // This spawner has no spawning capability. Just list it as a spawner block
-                        checkBlock(Material.SPAWNER, en.getValue());
+                        checkBlock(Material.SPAWNER, en.getKey().getWorld(), en.getValue());
                     }
                 }
             });
@@ -956,7 +964,7 @@ public class IslandLevelCalculator {
                                 continue;
                             }
                             boolean belowSeaLevel = seaHeight > 0 && loc.getBlockY() <= seaHeight;
-                            checkBlock("oraxen:" + mechanic.getItemID(), belowSeaLevel);
+                            checkBlock("oraxen:" + mechanic.getItemID(), loc.getWorld(), belowSeaLevel);
                         }
                     });
             futures.add(future);
@@ -997,7 +1005,7 @@ public class IslandLevelCalculator {
                                 continue;
                             }
                             boolean belowSeaLevel = seaHeight > 0 && loc.getBlockY() <= seaHeight;
-                            checkBlock("nexo:" + mechanic.getItemID(), belowSeaLevel);
+                            checkBlock("nexo:" + mechanic.getItemID(), loc.getWorld(), belowSeaLevel);
                         }
                     });
             futures.add(future);
@@ -1016,12 +1024,12 @@ public class IslandLevelCalculator {
                     StackedBarrel barrel = WildStackerAPI.getStackedBarrel(stackedBlock);
                     int barrelAmt = WildStackerAPI.getBarrelAmount(stackedBlock);
                     for (int _x = 0; _x < barrelAmt; _x++) {
-                        checkBlock(barrel.getType(), belowSeaLevel);
+                        checkBlock(barrel.getType(), stackedBlock.getWorld(), belowSeaLevel);
                     }
                 } else if (WildStackerAPI.getWildStacker().getSystemManager().isStackedSpawner(stackedBlock)) {
                     int spawnerAmt = WildStackerAPI.getSpawnersAmount((CreatureSpawner) stackedBlock.getState());
                     for (int _x = 0; _x < spawnerAmt; _x++) {
-                        checkBlock(stackedBlock.getType(), belowSeaLevel);
+                        checkBlock(stackedBlock.getType(), stackedBlock.getWorld(), belowSeaLevel);
                     }
                 }
             });

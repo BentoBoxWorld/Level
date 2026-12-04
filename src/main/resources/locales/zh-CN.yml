@@ -74,6 +74,9 @@ island:
   
   top:
     description: 显示前十名
+    last:
+      parameters: "[day|week|month]"
+      description: "显示上一天、上一周或上个月的最终前十名"
     gui-title: '<green>前十'
     gui-heading: '<gold>[name]: <aqua>[rank]'
     island-level: '<aqua>等级: [level]'
@@ -108,8 +111,17 @@ level:
   gui:
     titles:
       top: '<black><bold>岛屿排行榜'
+      top-view: "<black><bold>岛屿排行榜: [view]"
       detail-panel: '<black><bold>[name]的岛屿'
       value-panel: '<black><bold>方块价值'
+    views:
+      all-time: "总榜"
+      today: "今日"
+      yesterday: "昨日"
+      this-week: "本周"
+      last-week: "上周"
+      this-month: "本月"
+      last-month: "上月"
     buttons:
       island:
         empty: '<white><bold>第[name]名'
@@ -126,6 +138,10 @@ level:
         unknown: 未知
         place: '<gray>第<gray><italic>[number]<reset><gray>名'
         level: '<gray>等级: <italic>[number]'
+        period-gain: "<gray>本期增长等级: <italic>[number]"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: '<white><bold> [number] x [material]'
         description: |-
@@ -200,6 +216,7 @@ level:
       click-to-previous: '<yellow>点击 <gray>查看上一页'
       click-to-next: '<yellow>点击 <gray>查看下一页'
       click-to-select: '<yellow>点击 <gray>选择'
+      showing: "<green>正在显示。"
       left-click-to-cycle-up: '<yellow>左键 <gray>向上循环'
       right-click-to-cycle-down: '<yellow>右键 <gray>向下循环'
       left-click-to-change: '<yellow>左键 <gray>编辑'

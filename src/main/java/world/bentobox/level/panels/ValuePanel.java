@@ -30,10 +30,10 @@ import world.bentobox.bentobox.api.panels.builders.TemplatedPanelBuilder;
 import world.bentobox.bentobox.api.panels.reader.ItemTemplateRecord;
 import world.bentobox.bentobox.api.user.User;
 import world.bentobox.bentobox.hooks.CraftEngineHook;
-import world.bentobox.bentobox.hooks.ItemsAdderHook;
 import world.bentobox.bentobox.util.Util;
 import world.bentobox.level.Level;
 import world.bentobox.level.util.ConversationUtils;
+import world.bentobox.level.util.ItemsAdderItems;
 import world.bentobox.level.util.Utils;
 
 
@@ -697,8 +697,8 @@ public class ValuePanel
             icon = lookupMaterial(key.substring(0, key.length() - 2) + "_egg");
         }
         // ItemsAdder
-        if (icon == null && addon.isItemsAdder() && ItemsAdderHook.isInRegistry(key)) {
-            icon = ItemsAdderHook.getItemStack(key).map(ItemStack::getType).orElse(null);
+        if (icon == null && addon.isItemsAdder()) {
+            icon = ItemsAdderItems.getItemStack(key).map(ItemStack::getType).orElse(null);
         }
         if (icon != null && icon.isItem()) {
             return icon;

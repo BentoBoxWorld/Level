@@ -35,7 +35,9 @@ import world.bentobox.bentobox.hooks.ItemsAdderHook;
 import world.bentobox.bentobox.hooks.OraxenHook;
 import world.bentobox.bentobox.managers.PlaceholdersManager;
 import world.bentobox.bentobox.managers.RanksManager;
+import world.bentobox.level.config.TopTenPeriod;
 import world.bentobox.level.objects.IslandLevels;
+import world.bentobox.level.objects.PeriodTopTen;
 import world.bentobox.level.objects.TopTenData;
 
 /**
@@ -65,6 +67,7 @@ public class PlaceholderManager {
      * - points / points-to-next-level placeholders
      * - top-ten placeholders (name, island name, members, level) for ranks 1..10
      * - visited island placeholder
+     * - periodic top-ten placeholders (gain, rank, current and last period rankings)
      * - mainhand & looking placeholders (value and count)
      * - dynamic placeholders for each configured block key from the BlockConfig
      *
@@ -136,6 +139,8 @@ public class PlaceholderManager {
         // Personal rank
         bpm.registerPlaceholder(addon, gm.getDescription().getName().toLowerCase() + "_rank_value",
                 u -> getRankValue(gm.getOverWorld(), u));
+
+        registerPeriodPlaceholders(bpm, gm);
 
         // Register mainhand placeholders
         bpm.registerPlaceholder(addon,gm.getDescription().getName().toLowerCase() + "_island_value_mainhand",
@@ -332,6 +337,97 @@ public class PlaceholderManager {
         }
         return addon.getManager().formatLevel(addon.getManager().getTopTen(world, Level.TEN).values().stream()
                 .skip(rank - 1L).limit(1L).findFirst().orElse(null));
+    }
+
+    /**
+     * Register the periodic top ten placeholders for each tracked period, e.g. for
+     * the monthly period: _monthly_period, _monthly_gain, _monthly_rank,
+     * _top_monthly_name_1, _last_monthly_period, _last_monthly_name_1
+     * @param bpm placeholders manager
+     * @param gm game mode
+     */
+    private void registerPeriodPlaceholders(PlaceholdersManager bpm, GameModeAddon gm) {
+        String prefix = gm.getDescription().getName().toLowerCase();
+        World world = gm.getOverWorld();
+        for (TopTenPeriod period : addon.getSettings().getTrackedTopTenPeriods()) {
+            String key = period.getKey();
+            // Current period id, e.g. 2026-12
+            bpm.registerPlaceholder(addon, prefix + "_" + key + "_period",
+                    u -> addon.getManager().getCurrentPeriodId(period));
+            // Levels gained this period by the player's island
+            bpm.registerPlaceholder(addon, prefix + "_" + key + "_gain", u -> u == null ? ""
+                    : addon.getManager().formatLevel(addon.getManager().getPeriodGain(period, world, u.getUniqueId())));
+            // Player's rank this period
+            bpm.registerPlaceholder(addon, prefix + "_" + key + "_rank", u -> {
+                int rank = u == null ? 0 : addon.getManager().getPeriodRank(period, world, u.getUniqueId());
+                return rank > 0 ? String.valueOf(rank) : "";
+            });
+            // Id of the last period that ended
+            bpm.registerPlaceholder(addon, prefix + "_last_" + key + "_period", u -> {
+                PeriodTopTen last = addon.getManager().getLastPeriod(period, world);
+                return last == null ? "" : last.getPeriodId();
+            });
+            for (int i = 1; i < Level.TEN + 1; i++) {
+                final int rank = i;
+                bpm.registerPlaceholder(addon, prefix + "_top_" + key + "_name_" + i,
+                        u -> getPeriodRankIsland(period, world, rank).map(Island::getOwner)
+                        .map(addon.getPlayers()::getName).orElse(""));
+                bpm.registerPlaceholder(addon, prefix + "_top_" + key + "_island_name_" + i,
+                        u -> getPeriodRankIsland(period, world, rank).map(Island::getName).orElse(""));
+                bpm.registerPlaceholder(addon, prefix + "_top_" + key + "_members_" + i,
+                        u -> getPeriodRankIsland(period, world, rank).map(this::getMemberNames).orElse(""));
+                bpm.registerPlaceholder(addon, prefix + "_top_" + key + "_value_" + i,
+                        u -> addon.getManager().getPeriodTopTen(period, world, Level.TEN).values().stream()
+                        .skip(rank - 1L).findFirst().map(addon.getManager()::formatLevel).orElse(""));
+                bpm.registerPlaceholder(addon, prefix + "_last_" + key + "_name_" + i,
+                        u -> getLastPeriodEntry(period, world, rank).map(PeriodTopTen.Entry::ownerName)
+                        .orElse(""));
+                bpm.registerPlaceholder(addon, prefix + "_last_" + key + "_island_name_" + i,
+                        u -> getLastPeriodEntry(period, world, rank)
+                        .flatMap(e -> addon.getIslands().getIslandById(e.islandId())).map(Island::getName)
+                        .orElse(""));
+                bpm.registerPlaceholder(addon, prefix + "_last_" + key + "_value_" + i,
+                        u -> getLastPeriodEntry(period, world, rank)
+                        .map(e -> addon.getManager().formatLevel(e.gain())).orElse(""));
+            }
+        }
+    }
+
+    /**
+     * Get the island at this rank in the current period's top ten
+     * @param period period type
+     * @param world world
+     * @param rank rank 1..10
+     * @return island, if any
+     */
+    Optional<Island> getPeriodRankIsland(TopTenPeriod period, World world, int rank) {
+        return addon.getManager().getPeriodTopTen(period, world, Level.TEN).keySet().stream().skip(rank - 1L)
+                .findFirst().flatMap(addon.getIslands()::getIslandById);
+    }
+
+    /**
+     * Get the entry at this rank in the last finished period's top ten
+     * @param period period type
+     * @param world world
+     * @param rank rank 1..10
+     * @return entry, if any
+     */
+    Optional<PeriodTopTen.Entry> getLastPeriodEntry(TopTenPeriod period, World world, int rank) {
+        PeriodTopTen last = addon.getManager().getLastPeriod(period, world);
+        if (last == null || last.getRanking().size() < rank) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(last.getRanking().get(rank - 1));
+    }
+
+    /**
+     * @param island island
+     * @return comma separated names of members, highest rank first
+     */
+    private String getMemberNames(Island island) {
+        return island.getMembers().entrySet().stream().filter(e -> e.getValue() >= RanksManager.MEMBER_RANK)
+                .sorted(Collections.reverseOrder(Map.Entry.comparingByValue())).map(Map.Entry::getKey)
+                .map(addon.getPlayers()::getName).collect(Collectors.joining(","));
     }
 
     /**

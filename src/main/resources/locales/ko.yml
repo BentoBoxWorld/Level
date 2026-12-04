@@ -80,6 +80,9 @@ island:
     description: "섬 블록의 세부 정보를 표시합니다"
   top:
     description: 탑 10을 보여줍니다
+    last:
+      parameters: "[day|week|month]"
+      description: "지난 일, 주 또는 월의 최종 탑 10을 보여줍니다"
     gui-title: "<green> 탑 10"
     gui-heading: "<gold> [name]: <aqua>[rank]"
     island-level: "<aqua> 레벨 [level]"
@@ -110,8 +113,17 @@ level:
   gui:
     titles:
       top: "<black><bold> 탑 섬"
+      top-view: "<black><bold> 탑 섬: [view]"
       detail-panel: "<black><bold> [name]의 섬"
       value-panel: "<black><bold> 블록 가치"
+    views:
+      all-time: "전체 기간"
+      today: "오늘"
+      yesterday: "어제"
+      this-week: "이번 주"
+      last-week: "지난주"
+      this-month: "이번 달"
+      last-month: "지난달"
     buttons:
       island:
         empty: '<white><bold> [name]. 위치'
@@ -128,6 +140,10 @@ level:
         unknown: "알 수 없음"
         place: "<gray><italic> [number]. <reset><gray> 위치"
         level: "<gray> 레벨: <italic> [number]"
+        period-gain: "<gray>획득한 레벨: <italic>[number]"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: "<white><bold> [number] x [material]"
         description: |-
@@ -216,6 +232,7 @@ level:
       click-to-previous: "<yellow> 클릭 <gray> 하여 이전 페이지 보기."
       click-to-next: "<yellow> 클릭 <gray> 하여 다음 페이지 보기."
       click-to-select: "<yellow> 클릭 <gray> 하여 선택."
+      showing: "<green>현재 표시 중."
       left-click-to-cycle-up: "<yellow> 왼쪽 클릭 <gray> 하여 위로."
       right-click-to-cycle-down: "<yellow> 오른쪽 클릭 <gray> 하여 아래로."
       left-click-to-change: "<yellow> 왼쪽 클릭 <gray> 하여 편집."

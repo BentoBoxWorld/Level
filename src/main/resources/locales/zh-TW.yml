@@ -85,6 +85,9 @@ island:
     description: 顯示島嶼方塊詳細資訊
   top:
     description: 顯示前十名排行榜
+    last:
+      parameters: "[day|week|month]"
+      description: "顯示上一天、上一週或上個月的最終前十名"
     gui-title: <green>前十名排行榜
     gui-heading: '<gold>[name]：<aqua>[rank]'
     island-level: <aqua>等級 [level]
@@ -114,8 +117,17 @@ level:
   gui:
     titles:
       top: <black><bold>島嶼排行榜
+      top-view: "<black><bold>島嶼排行榜: [view]"
       detail-panel: <black><bold>[name] 的島嶼
       value-panel: <black><bold>方塊價值
+    views:
+      all-time: "總榜"
+      today: "今日"
+      yesterday: "昨日"
+      this-week: "本週"
+      last-week: "上週"
+      this-month: "本月"
+      last-month: "上月"
     buttons:
       island:
         empty: <white><bold>第 [name] 名
@@ -132,6 +144,10 @@ level:
         unknown: 未知
         place: <gray><italic>第 [number] 名
         level: '<gray>等級：<italic>[number]'
+        period-gain: "<gray>本期成長等級：<italic>[number]"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: <white><bold>[number] x [material]
         description: |-
@@ -216,6 +232,7 @@ level:
       click-to-previous: <yellow>點擊 <gray>即可查看上一頁。
       click-to-next: <yellow>點擊 <gray>即可查看下一頁。
       click-to-select: <yellow>點擊 <gray>即可選取。
+      showing: "<green>正在顯示。"
       left-click-to-cycle-up: <yellow>左鍵 <gray>即可切換至上一個選項。
       right-click-to-cycle-down: <yellow>右鍵 <gray>即可切換至下一個選項。
       left-click-to-change: <yellow>左鍵 <gray>即可編輯。

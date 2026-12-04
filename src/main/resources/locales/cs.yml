@@ -79,6 +79,9 @@ island:
     description: "zobrazit podrobnosti o blocích vašeho ostrova"
   top:
     description: ukázat TOP 10
+    last:
+      parameters: "[day|week|month]"
+      description: "ukázat konečné TOP 10 posledního dne, týdne nebo měsíce"
     gui-title: '<green>TOP 10'
     gui-heading: '<gold>[name]: <aqua>[rank]'
     island-level: '<aqua>Úroveň [level]'
@@ -111,8 +114,17 @@ level:
   gui:
     titles:
       top: '<black><bold> Nejlepší ostrovy'
+      top-view: "<black><bold> Nejlepší ostrovy: [view]"
       detail-panel: '<black><bold> [name]''s Island'
       value-panel: '<black><bold> Blokové hodnoty'
+    views:
+      all-time: "Celkově"
+      today: "Dnes"
+      yesterday: "Včera"
+      this-week: "Tento týden"
+      last-week: "Minulý týden"
+      this-month: "Tento měsíc"
+      last-month: "Minulý měsíc"
     buttons:
       island:
         empty: '<white><bold> [name]. místo'
@@ -129,6 +141,10 @@ level:
         unknown: neznámý
         place: '<gray><italic> [number]. <reset><gray>  místo'
         level: '<gray> Úroveň:<italic> [number]'
+        period-gain: "<gray>Získané úrovně: <italic>[number]"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: '<white><bold> [number] x [material]'
         description: |-
@@ -213,6 +229,7 @@ level:
       click-to-previous: '<yellow> Kliknutím zobrazíte předchozí stránku.'
       click-to-next: '<yellow> Kliknutím zobrazíte další stránku.'
       click-to-select: '<yellow> Kliknutím vyberte.'
+      showing: "<green>Právě zobrazeno."
       left-click-to-cycle-up: '<yellow> Levé kliknutí na cyklus nahoru.'
       right-click-to-cycle-down: '<yellow> Kliknutím pravým tlačítkem je cyklujte dolů.'
       left-click-to-change: '<yellow> Levý kliknutí upravte.'

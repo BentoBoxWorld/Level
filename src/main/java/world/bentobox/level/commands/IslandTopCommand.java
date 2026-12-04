@@ -26,7 +26,8 @@ public class IslandTopCommand extends CompositeCommand {
 
     @Override
     public boolean execute(User user, String label, List<String> list) {
-        TopLevelPanel.openPanel(this.addon, user, this.getWorld(), this.getPermissionPrefix());
+        TopLevelPanel.openPanel(this.addon, user, this.getWorld(), this.getPermissionPrefix(),
+                this.addon.getSettings().getDefaultTopTenView());
         return true;
     }
 }

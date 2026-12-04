@@ -1196,6 +1196,12 @@ blocks:
   zombified_piglin_spawner: 50
   cracked_nether_bricks: 1
   cracked_polished_blackstone_bricks: 1
+# Values for blocks in particular worlds. Use the world name, not the game mode name.
+# A block uses the value for the world it is in. A block in the nether or end uses the
+# value for its overworld if its own world has none, then the value in blocks above.
+# Example: make oak logs in the BSkyBlock nether worth 8
+#   bskyblock_world_nether:
+#     oak_log: 8
 worlds:
   # CaveBlock is a solid world, so the terrain itself must be worth nothing or the level
   # would rise as chunks generate. Natural terrain, ores, cave decorations and naturally generated spawners are 0 here.

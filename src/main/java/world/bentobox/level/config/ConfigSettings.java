@@ -77,6 +77,25 @@ public class ConfigSettings implements ConfigObject {
 
 
     @ConfigComment("")
+    @ConfigComment("Periodic top tens")
+    @ConfigComment("Ranks islands by the levels they gained in a period, so newer players can compete")
+    @ConfigComment("without resetting the world. List the periods to track: DAILY, WEEKLY, MONTHLY.")
+    @ConfigComment("Periods use the server's time zone. An island's gain counts from its last level")
+    @ConfigComment("calculation before the period started, so enabling 'login' below keeps gains up to date.")
+    @ConfigComment("When a period ends, the final standings are saved and the commands in rewards.yml are run.")
+    @ConfigComment("Use an empty list [] to turn periodic top tens off.")
+    @ConfigEntry(path = "top-ten-periods")
+    private List<String> topTenPeriods = new ArrayList<>(List.of("WEEKLY", "MONTHLY"));
+
+    @ConfigComment("")
+    @ConfigComment("Top ten view shown first by /island top")
+    @ConfigComment("Options: ALL_TIME, TODAY, YESTERDAY, THIS_WEEK, LAST_WEEK, THIS_MONTH, LAST_MONTH")
+    @ConfigComment("Players switch views with the icons in panels/top_panel.yml.")
+    @ConfigComment("A view for a period that is not tracked above falls back to ALL_TIME.")
+    @ConfigEntry(path = "top-ten-default-view")
+    private String topTenDefaultView = "ALL_TIME";
+
+    @ConfigComment("")
     @ConfigComment("Calculate island level on login")
     @ConfigComment("This silently calculates the player's island level when they login")
     @ConfigComment("This applies to all islands the player has on the server, e.g., BSkyBlock, AcidIsland")
@@ -400,6 +419,59 @@ public class ConfigSettings implements ConfigObject {
         this.concurrentIslandCalcs = concurrentIslandCalcs;
     }
 
+
+    /**
+     * The raw config value. Use {@link #getTrackedTopTenPeriods()} for the parsed periods.
+     * BentoBox reads and writes config fields through this getter and setter, so they
+     * must use the field's type.
+     * @return the period names from the config
+     */
+    public List<String> getTopTenPeriods() {
+        return topTenPeriods;
+    }
+
+    /**
+     * @param topTenPeriods the period names to track, e.g. WEEKLY
+     */
+    public void setTopTenPeriods(List<String> topTenPeriods) {
+        this.topTenPeriods = topTenPeriods;
+    }
+
+    /**
+     * @return the periods tracked for periodic top tens, in config order without duplicates
+     */
+    public List<TopTenPeriod> getTrackedTopTenPeriods() {
+        if (topTenPeriods == null) {
+            return Collections.emptyList();
+        }
+        return topTenPeriods.stream().map(TopTenPeriod::fromString).filter(Objects::nonNull).distinct().toList();
+    }
+
+    /**
+     * The raw config value. Use {@link #getDefaultTopTenView()} for the parsed view.
+     * @return the default view name from the config
+     */
+    public String getTopTenDefaultView() {
+        return topTenDefaultView;
+    }
+
+    /**
+     * @param topTenDefaultView the default view name, e.g. ALL_TIME
+     */
+    public void setTopTenDefaultView(String topTenDefaultView) {
+        this.topTenDefaultView = topTenDefaultView;
+    }
+
+    /**
+     * @return the view /island top opens with. Views for untracked periods fall back to ALL_TIME.
+     */
+    public TopTenView getDefaultTopTenView() {
+        TopTenView view = TopTenView.fromString(topTenDefaultView);
+        if (view == null || (view.getPeriod() != null && !getTrackedTopTenPeriods().contains(view.getPeriod()))) {
+            return TopTenView.ALL_TIME;
+        }
+        return view;
+    }
 
     /**
      * @return the zeroNewIslandLevels

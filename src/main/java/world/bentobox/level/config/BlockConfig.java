@@ -23,9 +23,10 @@ import com.nexomc.nexo.api.NexoItems;
 
 import world.bentobox.bentobox.BentoBox;
 import world.bentobox.bentobox.hooks.CraftEngineHook;
-import world.bentobox.bentobox.hooks.ItemsAdderHook;
 import world.bentobox.bentobox.hooks.OraxenHook;
+import world.bentobox.bentobox.util.Util;
 import world.bentobox.level.Level;
+import world.bentobox.level.util.ItemsAdderItems;
 
 /**
  * Contains all the block values, limits and world differences
@@ -72,7 +73,7 @@ public class BlockConfig {
                     // Store for lookup
                     this.blockValues.put(key.toLowerCase(Locale.ENGLISH), blocks.getInt(key));
                 } else {
-                    addon.logError("Unknown listing in blocks section: " + key);
+                    reportUnknownListing(key);
                 }
             }
             // Add missing items to the list
@@ -112,12 +113,20 @@ public class BlockConfig {
         if (key.startsWith("nexo:") && addon.isNexo()) {
             return NexoItems.exists(key.substring(5));
         }
-        // Check ItemsAdder
-        if (addon.isItemsAdder() && ItemsAdderHook.isInRegistry(key)) {
+        // Donation items can also be ItemsAdder items with no placed block.
+        if (addon.isItemsAdder() && ItemsAdderItems.isRegistered(key)) {
             return true;
         }
         // Check CraftEngine — block IDs are already namespaced (e.g. "mynamespace:my_block")
         return addon.isCraftEngine() && CraftEngineHook.exists(key);
+    }
+
+    private void reportUnknownListing(String key) {
+        // ItemsAdder loads its registry asynchronously. Level reads the file again on its data event.
+        if (addon.isItemsAdder() && ItemsAdderItems.isAwaitingRegistry(key)) {
+            return;
+        }
+        addon.logError("Unknown listing in blocks section: " + key);
     }
 
     private boolean isSpawner(String key) {
@@ -176,7 +185,7 @@ public class BlockConfig {
                         // Store for lookup
                         values.put(key, blocks.getInt(key));
                     } else {
-                        addon.logError("Unknown listing in blocks section: " + key);
+                        reportUnknownListing(key);
                     }
                 }
                 worldBlockValues.put(bWorld, values);
@@ -214,10 +223,11 @@ public class BlockConfig {
     }
 
     /**
-     * Retrieves the value associated with a block in the specified world,
-     * using world-specific settings if available, or falling back to baseline values.
+     * Retrieves the value associated with a block in the specified world.
+     * Values set for that world are used first. For a nether or end world, values
+     * set for its overworld are used next. Otherwise the baseline value is used.
      *
-     * @param world the world context
+     * @param world the world the block is in
      * @param obj   the object representing the entity type or material
      * @return the corresponding value, or null if no value is configured
      */
@@ -238,15 +248,21 @@ public class BlockConfig {
         }
 
         // Try to get the world-specific value first
-        Map<String, Integer> worldValues = getWorldBlockValues().get(world);
-        if (worldValues != null) {
-            Integer value = worldValues.get(key);
-            if (value != null) {
-                return value;
+        Integer value = getWorldValue(world, key);
+        if (value == null && world != null && world.getEnvironment() != World.Environment.NORMAL) {
+            // Nether and end use the overworld's values unless they have their own
+            World overWorld = Util.getWorld(world);
+            if (overWorld != null && !overWorld.equals(world)) {
+                value = getWorldValue(overWorld, key);
             }
         }
         // Fall back to the baseline value
-        return getBlockValues().get(key);
+        return value != null ? value : getBlockValues().get(key);
+    }
+
+    private Integer getWorldValue(World world, String key) {
+        Map<String, Integer> worldValues = getWorldBlockValues().get(world);
+        return worldValues == null ? null : worldValues.get(key);
     }
 
     /**

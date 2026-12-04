@@ -28,6 +28,9 @@ import world.bentobox.bentobox.api.user.User;
 import world.bentobox.bentobox.database.objects.Island;
 import world.bentobox.bentobox.managers.RanksManager;
 import world.bentobox.level.Level;
+import world.bentobox.level.config.TopTenPeriod;
+import world.bentobox.level.config.TopTenView;
+import world.bentobox.level.objects.PeriodTopTen;
 import world.bentobox.level.util.Utils;
 
 /**
@@ -48,19 +51,49 @@ public class TopLevelPanel {
      * @param world            World where gui is opened
      * @param permissionPrefix Permission Prefix
      */
-    private TopLevelPanel(Level addon, User user, World world, String permissionPrefix) {
+    private TopLevelPanel(Level addon, User user, World world, String permissionPrefix, TopTenView view) {
 	this.addon = addon;
 	this.user = user;
 	this.world = world;
+	this.permissionPrefix = permissionPrefix;
+	// Views for periods that are not tracked fall back to all-time
+	this.view = isAvailable(addon, view) ? view : TopTenView.ALL_TIME;
 
 	this.iconPermission = permissionPrefix + "level.icon";
 	topIslands = new ArrayList<>();
-	for (Map.Entry<String, Long> en : addon.getManager().getTopTen(this.world, Level.TEN).entrySet()) {
+	TopTenPeriod period = this.view.getPeriod();
+	if (period == null) {
+	    addRecords(addon.getManager().getTopTen(this.world, Level.TEN));
+	} else if (!this.view.isLast()) {
+	    addRecords(addon.getManager().getPeriodTopTen(period, this.world, Level.TEN));
+	} else {
+	    PeriodTopTen lastPeriod = addon.getManager().getLastPeriod(period, this.world);
+	    if (lastPeriod != null) {
+		// Keep places even if an island has since been deleted
+		for (PeriodTopTen.Entry e : lastPeriod.getRanking()) {
+		    topIslands.add(new IslandTopRecord(addon.getIslands().getIslandById(e.islandId()).orElse(null),
+			    e.gain()));
+		}
+	    }
+	}
+    }
+
+    private void addRecords(Map<String, Long> ranking) {
+	for (Map.Entry<String, Long> en : ranking.entrySet()) {
 	    Optional<Island> is = addon.getIslands().getIslandById(en.getKey());
 	    if (is.isPresent()) {
 		topIslands.add(new IslandTopRecord(is.get(), en.getValue()));
 	    }
 	}
+    }
+
+    /**
+     * @param addon addon
+     * @param view view
+     * @return true if this view can be shown, i.e. it is all-time or its period is tracked
+     */
+    private static boolean isAvailable(Level addon, TopTenView view) {
+	return view != null && (view.getPeriod() == null || addon.getManager().isTracked(view.getPeriod()));
     }
 
     /**
@@ -74,9 +107,11 @@ public class TopLevelPanel {
 	panelBuilder.world(this.world);
 
 	panelBuilder.template("top_panel", new File(this.addon.getDataFolder(), "panels"));
+	panelBuilder.parameters("[view]", this.user.getTranslation(this.world, VIEWS + this.view.getKey()));
 
 	panelBuilder.registerTypeBuilder("VIEW", this::createViewerButton);
 	panelBuilder.registerTypeBuilder("TOP", this::createPlayerButton);
+	panelBuilder.registerTypeBuilder("PERIOD", this::createPeriodButton);
 
 	// Register unknown type builder.
 	panelBuilder.build();
@@ -360,7 +395,8 @@ public class TopLevelPanel {
 
 	String placeText = this.user.getTranslation(REFERENCE + "place", TextVariables.NUMBER, String.valueOf(index));
 
-	String levelText = this.user.getTranslation(REFERENCE + "level", TextVariables.NUMBER,
+	String levelText = this.user.getTranslation(REFERENCE + (this.view.getPeriod() != null ? "period-gain" : "level"),
+		TextVariables.NUMBER,
 		this.addon.getManager().formatLevel(islandTopRecord.level()));
 
 	// Template specific description is always more important than custom one.
@@ -399,12 +435,108 @@ public class TopLevelPanel {
 	    return null;
 	}
 
-	int place = this.addon.getManager().getRank(this.world, this.user.getUniqueId());
-	long level = this.addon.getIslandLevel(this.world, island.getOwner());
+	int place;
+	long level;
+	TopTenPeriod period = this.view.getPeriod();
+	if (period == null) {
+	    place = this.addon.getManager().getRank(this.world, this.user.getUniqueId());
+	    level = this.addon.getIslandLevel(this.world, island.getOwner());
+	} else if (!this.view.isLast()) {
+	    place = this.addon.getManager().getPeriodRank(period, this.world, this.user.getUniqueId());
+	    level = this.addon.getManager().getPeriodGain(period, this.world, this.user.getUniqueId());
+	    if (place < 1) {
+		// Not ranked yet because no levels have been gained this period
+		place = this.topIslands.size() + 1;
+	    }
+	} else {
+	    // Only the top ten is kept for finished periods
+	    int index = -1;
+	    for (int i = 0; i < this.topIslands.size(); i++) {
+		Island is = this.topIslands.get(i).island();
+		if (is != null && is.getUniqueId().equals(island.getUniqueId())) {
+		    index = i;
+		    break;
+		}
+	    }
+	    if (index < 0) {
+		return null;
+	    }
+	    place = index + 1;
+	    level = this.topIslands.get(index).level();
+	}
 
 	IslandTopRecord topRecord = new IslandTopRecord(island, level);
 
 	return this.createIslandIcon(template, topRecord, place);
+    }
+
+    /**
+     * Create a button that switches the panel to another top ten view. The view is
+     * set by {@code data.view} in the template, e.g. LAST_MONTH. Buttons for
+     * periods that are not tracked are not shown.
+     *
+     * @return PanelItem for PanelBuilder, or null to hide it.
+     */
+    private PanelItem createPeriodButton(ItemTemplateRecord template, TemplatedPanel.ItemSlot itemSlot) {
+	Object data = template.dataMap().get("view");
+	TopTenView buttonView = TopTenView.fromString(data == null ? null : data.toString());
+	if (buttonView == null) {
+	    this.addon.logError("panels/top_panel.yml: PERIOD button has an unknown view: " + data);
+	    return null;
+	}
+	if (!isAvailable(this.addon, buttonView)) {
+	    return null;
+	}
+	boolean selected = buttonView == this.view;
+	String periodText = getPeriodText(buttonView);
+
+	PanelItemBuilder builder = new PanelItemBuilder();
+	if (template.icon() != null) {
+	    builder.icon(template.icon().clone());
+	}
+	String viewName = this.user.getTranslation(this.world, VIEWS + buttonView.getKey());
+	builder.name(template.title() != null && !template.title().isBlank()
+		? this.user.getTranslation(this.world, template.title(), "[view]", viewName, "[period]", periodText)
+		: viewName);
+	if (template.description() != null && !template.description().isBlank()) {
+	    builder.description(this.user
+		    .getTranslation(this.world, template.description(), "[view]", viewName, "[period]", periodText)
+		    .replaceAll("(?m)^[ \\t]*\\r?\\n", ""));
+	}
+	builder.glow(selected);
+	if (selected) {
+	    builder.description(this.user.getTranslation(this.world, "level.gui.tips.showing"));
+	} else {
+	    List<String> tooltips = template.actions().stream().filter(action -> action.tooltip() != null)
+		    .map(action -> this.user.getTranslation(this.world, action.tooltip()))
+		    .filter(text -> !text.isBlank()).toList();
+	    if (!tooltips.isEmpty()) {
+		builder.description("");
+		builder.description(tooltips);
+	    }
+	    builder.clickHandler((panel, user, clickType, i) -> {
+		openPanel(this.addon, this.user, this.world, this.permissionPrefix, buttonView);
+		return true;
+	    });
+	}
+	return builder.build();
+    }
+
+    /**
+     * @param buttonView view
+     * @return the period the view covers, e.g. 2026-11, or blank for all-time or if
+     *         no period has finished yet
+     */
+    private String getPeriodText(TopTenView buttonView) {
+	TopTenPeriod period = buttonView.getPeriod();
+	if (period == null) {
+	    return "";
+	}
+	if (!buttonView.isLast()) {
+	    return this.addon.getManager().getCurrentPeriodId(period);
+	}
+	PeriodTopTen last = this.addon.getManager().getLastPeriod(period, this.world);
+	return last == null ? "" : last.getPeriodId();
     }
 
     /**
@@ -417,7 +549,20 @@ public class TopLevelPanel {
      * @param permissionPrefix Permission Prefix
      */
     public static void openPanel(Level addon, User user, World world, String permissionPrefix) {
-	new TopLevelPanel(addon, user, world, permissionPrefix).build();
+	openPanel(addon, user, world, permissionPrefix, TopTenView.ALL_TIME);
+    }
+
+    /**
+     * Open the top ten panel showing a view
+     *
+     * @param addon            Level Addon object
+     * @param user             User who opens panel
+     * @param world            World where gui is opened
+     * @param permissionPrefix Permission Prefix
+     * @param view             the view to show
+     */
+    public static void openPanel(Level addon, User user, World world, String permissionPrefix, TopTenView view) {
+	new TopLevelPanel(addon, user, world, permissionPrefix, view).build();
     }
 
     // ---------------------------------------------------------------------
@@ -426,6 +571,7 @@ public class TopLevelPanel {
 
     private static final String REFERENCE = "level.gui.buttons.island.";
     private static final String PLAYER = "[player]";
+    private static final String VIEWS = "level.gui.views.";
 
     // ---------------------------------------------------------------------
     // Section: Record
@@ -463,6 +609,16 @@ public class TopLevelPanel {
      * Location to icon permission.
      */
     private final String iconPermission;
+
+    /**
+     * Permission prefix, used when switching views.
+     */
+    private final String permissionPrefix;
+
+    /**
+     * The top ten view shown.
+     */
+    private final TopTenView view;
 
     /**
      * List of top 10 island records.

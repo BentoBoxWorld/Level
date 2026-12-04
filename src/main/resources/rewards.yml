@@ -1,0 +1,39 @@
+# Level periodic top ten rewards
+#
+# These commands run when a periodic top ten ends (see top-ten-periods in config.yml).
+# Use them to reward the winners and to tell them they won.
+#
+# List commands under the period (daily, weekly or monthly) and then the place.
+# A place can be a single place, e.g. '1', or a range of places, e.g. '4-10'.
+# If more than one entry matches a place, e.g. '1' and '1-10', all of their commands run.
+#
+# Commands run as the console. Start a command with [SUDO] to run it as the player instead.
+# Placeholders:
+#   [player] - the player receiving the reward
+#   [owner]  - the island owner
+#   [rank]   - the place, e.g. 1
+#   [gain]   - the levels the island gained in the period
+#   [period] - the period that ended, e.g. 2026-11 or 2026-W48
+#   [world]  - the world name
+#
+# Commands for players who are offline run the next time they log in.
+#
+# Who receives the commands for each placed island:
+#   OWNER   - only the island owner
+#   MEMBERS - every island member. Commands run once per member, so take care with
+#             commands that give money or items, and with broadcasts.
+recipients: MEMBERS
+
+daily: {}
+
+weekly:
+  '1-10':
+    - 'tellraw [player] {"text":"Your island placed #[rank] in the weekly top ten for [period], gaining [gain] levels!","color":"gold"}'
+
+monthly:
+  '1':
+    - 'tellraw [player] {"text":"Your island won the monthly top ten for [period], gaining [gain] levels!","color":"gold","bold":true}'
+    # Example prize. Remove the # to use it.
+    # - 'give [player] minecraft:diamond 10'
+  '2-10':
+    - 'tellraw [player] {"text":"Your island placed #[rank] in the monthly top ten for [period], gaining [gain] levels!","color":"gold"}'

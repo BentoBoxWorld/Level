@@ -1,5 +1,9 @@
 # 🌟 Level Add-on for BentoBox
-[![Build Status](https://ci.codemc.org/buildStatus/icon?job=BentoBoxWorld/Level)](https://ci.codemc.org/job/BentoBoxWorld/job/Level/)[
+
+<!-- BentoBox stats badges: https://download.bentobox.world/admin (Badges tab) -->
+[![Servers](https://download.bentobox.world/badge/Level/servers.svg)](https://download.bentobox.world/) [![Popularity](https://download.bentobox.world/badge/Level/rank.svg)](https://download.bentobox.world/) [![Downloads](https://download.bentobox.world/badge/Level/downloads.svg)](https://download.bentobox.world/) [![Minecraft](https://download.bentobox.world/badge/Level/mc.svg)](https://download.bentobox.world/)
+
+[![Build Status](https://ci.codemc.io/buildStatus/icon?job=BentoBoxWorld/Level)](https://ci.codemc.io/job/BentoBoxWorld/job/Level/)[
 ![Bugs](https://sonarcloud.io/api/project_badges/measure?project=BentoBoxWorld_Level&metric=bugs)](https://sonarcloud.io/dashboard?id=BentoBoxWorld_Level)
 [![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=BentoBoxWorld_Level&metric=reliability_rating)](https://sonarcloud.io/dashboard?id=BentoBoxWorld_Level)
 [![Lines of Code](https://sonarcloud.io/api/project_badges/measure?project=BentoBoxWorld_Level&metric=ncloc)](https://sonarcloud.io/dashboard?id=BentoBoxWorld_Level)

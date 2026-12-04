@@ -77,6 +77,9 @@ island:
       confirm-total: "<red>Total : <aqua>[points]<red> points permanents."
   top:
     description: affiche le top 10
+    last:
+      parameters: "[day|week|month]"
+      description: "affiche le top 10 final du dernier jour, de la dernière semaine ou du dernier mois"
     gui-title: "<green>Top 10"
     gui-heading: "<gold>[name]: <aqua>[rank]"
     island-level: "<aqua>Niveau [level]"
@@ -110,8 +113,17 @@ level:
   gui:
     titles:
       top: "<black><bold> Top Islands"
+      top-view: "<black><bold> Top Islands: [view]"
       detail-panel: "<black><bold> [name]'s island"
       value-panel: "<black><bold> Block Values"
+    views:
+      all-time: "Depuis toujours"
+      today: "Aujourd'hui"
+      yesterday: "Hier"
+      this-week: "Cette semaine"
+      last-week: "Semaine dernière"
+      this-month: "Ce mois-ci"
+      last-month: "Mois dernier"
     buttons:
       island:
         empty: "<white><bold> [name]. place"
@@ -128,6 +140,10 @@ level:
         unknown: inconnue
         place: "<gray><italic> [number]. <reset><gray> place"
         level: "<gray> Level: <italic> [number]"
+        period-gain: "<gray>Niveaux gagnés : <italic>[number]"
+      view:
+        name: "<white><bold>[view]"
+        description: "<gray>[period]"
       material:
         name: "<white><bold> [number] x [material]"
         description: |-
@@ -210,6 +226,7 @@ level:
       click-to-previous: "<yellow> Cliquez <gray> pour afficher la page précédente."
       click-to-next: "<yellow> Cliquez <gray> pour afficher la page suivante."
       click-to-select: "<yellow> Cliquez <gray> pour sélectionner."
+      showing: "<green>Affiché actuellement."
       left-click-to-cycle-up: "<yellow> Clic gauche <gray> pour monter."
       right-click-to-cycle-down: "<yellow> Clic droit <gray> pour descendre."
       left-click-to-change: "<yellow> Clic gauche <gray> pour éditer."
