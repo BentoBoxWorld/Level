@@ -578,7 +578,7 @@ public class LevelsManager {
      * @return the tracked periods, from the config
      */
     public List<TopTenPeriod> getTrackedPeriods() {
-        return addon.getSettings().getTopTenPeriods();
+        return addon.getSettings().getTrackedTopTenPeriods();
     }
 
     /**

@@ -62,7 +62,7 @@ public class IslandTopLastCommand extends CompositeCommand {
      * @return view
      */
     TopTenView getDefaultView() {
-        TopTenView def = addon.getSettings().getTopTenDefaultView();
+        TopTenView def = addon.getSettings().getDefaultTopTenView();
         if (def.isLast()) {
             return def;
         }

@@ -421,9 +421,26 @@ public class ConfigSettings implements ConfigObject {
 
 
     /**
+     * The raw config value. Use {@link #getTrackedTopTenPeriods()} for the parsed periods.
+     * BentoBox reads and writes config fields through this getter and setter, so they
+     * must use the field's type.
+     * @return the period names from the config
+     */
+    public List<String> getTopTenPeriods() {
+        return topTenPeriods;
+    }
+
+    /**
+     * @param topTenPeriods the period names to track, e.g. WEEKLY
+     */
+    public void setTopTenPeriods(List<String> topTenPeriods) {
+        this.topTenPeriods = topTenPeriods;
+    }
+
+    /**
      * @return the periods tracked for periodic top tens, in config order without duplicates
      */
-    public List<TopTenPeriod> getTopTenPeriods() {
+    public List<TopTenPeriod> getTrackedTopTenPeriods() {
         if (topTenPeriods == null) {
             return Collections.emptyList();
         }
@@ -431,28 +448,29 @@ public class ConfigSettings implements ConfigObject {
     }
 
     /**
-     * @param periods the periods to track
+     * The raw config value. Use {@link #getDefaultTopTenView()} for the parsed view.
+     * @return the default view name from the config
      */
-    public void setTopTenPeriods(List<TopTenPeriod> periods) {
-        this.topTenPeriods = new ArrayList<>(periods.stream().map(TopTenPeriod::name).toList());
+    public String getTopTenDefaultView() {
+        return topTenDefaultView;
+    }
+
+    /**
+     * @param topTenDefaultView the default view name, e.g. ALL_TIME
+     */
+    public void setTopTenDefaultView(String topTenDefaultView) {
+        this.topTenDefaultView = topTenDefaultView;
     }
 
     /**
      * @return the view /island top opens with. Views for untracked periods fall back to ALL_TIME.
      */
-    public TopTenView getTopTenDefaultView() {
+    public TopTenView getDefaultTopTenView() {
         TopTenView view = TopTenView.fromString(topTenDefaultView);
-        if (view == null || (view.getPeriod() != null && !getTopTenPeriods().contains(view.getPeriod()))) {
+        if (view == null || (view.getPeriod() != null && !getTrackedTopTenPeriods().contains(view.getPeriod()))) {
             return TopTenView.ALL_TIME;
         }
         return view;
-    }
-
-    /**
-     * @param view the default view to set
-     */
-    public void setTopTenDefaultView(TopTenView view) {
-        this.topTenDefaultView = view.name();
     }
 
     /**

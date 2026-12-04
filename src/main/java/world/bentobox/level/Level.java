@@ -165,7 +165,7 @@ public class Level extends Addon {
         pipeliner = new Pipeliner(this);
         manager = new LevelsManager(this);
         rewardsManager = new PeriodRewardsManager(this);
-        if (!getSettings().getTopTenPeriods().isEmpty()) {
+        if (!getSettings().getTrackedTopTenPeriods().isEmpty()) {
             // Check every minute whether the periodic top ten period has ended
             periodTask = Bukkit.getScheduler().runTaskTimer(getPlugin(), manager::checkPeriodRollover, 1200L, 1200L);
         }
@@ -303,7 +303,7 @@ public class Level extends Addon {
         gm.getPlayerCommand().ifPresent(playerCmd -> {
             new IslandLevelCommand(this, playerCmd);
             IslandTopCommand topCommand = new IslandTopCommand(this, playerCmd);
-            if (!getSettings().getTopTenPeriods().isEmpty()) {
+            if (!getSettings().getTrackedTopTenPeriods().isEmpty()) {
                 new IslandTopLastCommand(this, topCommand);
             }
             new IslandValueCommand(this, playerCmd);
@@ -383,7 +383,7 @@ public class Level extends Addon {
      * Panel templates are not overwritten on upgrade.
      */
     private void checkTopPanelTemplate() {
-        if (getSettings().getTopTenPeriods().isEmpty()) {
+        if (getSettings().getTrackedTopTenPeriods().isEmpty()) {
             return;
         }
         File file = new File(new File(this.getDataFolder(), "panels"), "top_panel.yml");
