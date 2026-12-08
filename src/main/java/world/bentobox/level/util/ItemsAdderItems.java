@@ -23,7 +23,13 @@ public final class ItemsAdderItems {
     }
 
     public static Optional<ItemStack> getItemStack(String id) {
-        return ItemsAdderHook.getItemStack(id)
-                .or(() -> Optional.ofNullable(CustomStack.getInstance(id)).map(CustomStack::getItemStack));
+        // ItemsAdder can throw when its block API receives an item-only ID.
+        if (ItemsAdderHook.isInRegistry(id)) {
+            Optional<ItemStack> block = ItemsAdderHook.getItemStack(id);
+            if (block.isPresent()) {
+                return block;
+            }
+        }
+        return Optional.ofNullable(CustomStack.getInstance(id)).map(CustomStack::getItemStack);
     }
 }
