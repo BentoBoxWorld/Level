@@ -1,4 +1,7 @@
 ---
+meta:
+  authors:
+    '0': plagoutte
 admin:
   level:
     parameters: "<player>"
