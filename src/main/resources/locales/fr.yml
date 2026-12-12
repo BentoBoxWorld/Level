@@ -1,78 +1,82 @@
 ---
+meta:
+  authors:
+    '0': plagoutte
 admin:
   level:
     parameters: "<player>"
-    description: calcule le niveau d'île d'un joueur
+    description: calcule le niveau de l'île d'un joueur
     sethandicap:
-      parameters: "<player> <handicap>"
-      description: définir le handicap de l'île, généralement le niveau de l'île de
-        départ
-      changed: "<green> le handicap initial de l'île est passé de [number] à [new_number]."
-      invalid-level: "<red> Handicap non valide. Utilisez un nombre entier."
+      parameters: "<player> [+/-]<handicap>"
+      description: |
+        définit ou modifie le *handicap* de l'île
+        ex. : +10 retire 10 niveaux,
+        30 fixe le handicap à 30,
+        -20 ajoute 20 niveaux
+      changed: "<green>Le handicap initial de l'île est passé de [number] à [new_number]."
+      invalid-level: "<red>Handicap invalide. Utilise un nombre entier."
   levelstatus:
-    description: affiche le nombre d'îles dans la file d'attente pour l'analyse
-    islands-in-queue: "<green> Nombre d'Îles dans la file d'attente: [number]"
+    description: affiche le nombre d'îles en file d'attente pour l'analyse
+    islands-in-queue: "<green>Îles en file d'attente : [number]"
   top:
-    description: affiche le top 10 des îles
-    unknown-world: "<red>Monde inconnu."
+    description: affiche le top 10
+    unknown-world: "<red>Monde inconnu !"
     display: "<white>[rank]. <green>[name] <gray>- <aqua>[level]"
     remove:
-      description: retire le joueur du top 10
+      description: retire un joueur du top 10
       parameters: "<player>"
   stats:
-    description: "afficher les statistiques des îles sur ce serveur"
-    title: "Statistiques des Îles du Serveur"
-    world: "<green> [name]"
-    no-data: "<red> Aucune donnée à traiter."
-    average-level: "Niveau moyen des îles: [number]"
-    median-level: "Niveau médian des îles: [number]"
-    mode-level: "Niveau modal des îles: [number]"
-    highest-level: "Niveau le plus élevé des îles: [number]"
-    lowest-level: "Niveau le plus bas des îles: [number]"
-    distribution: "Distribution des niveaux d'îles:"
+    description: "affiche les statistiques des îles du serveur"
+    title: "Statistiques des îles du serveur"
+    world: "<green>[name]"
+    no-data: "<red>Aucune donnée à traiter."
+    average-level: "Niveau moyen des îles : [number]"
+    median-level: "Niveau médian des îles : [number]"
+    mode-level: "Niveau modal des îles : [number]"
+    highest-level: "Niveau d'île le plus élevé : [number]"
+    lowest-level: "Niveau d'île le plus bas : [number]"
+    distribution: "Répartition des niveaux d'île :"
     islands: "îles"
 island:
   level:
-    parameters: "[joueur]"
-    description: calcule le niveau de votre île ou affiche le niveau d'un [joueur]
+    parameters: "[player]"
+    description: calcule le niveau de ton île ou affiche celui de [player]
     calculating: "<green>Calcul du niveau en cours..."
-    estimated-wait: "<green> Attente estimée: [number] seconds"
-    in-queue: "<green> Vous êtes le numéro [number ] dans la file d'attente"
-    island-level-is: "<green>Le niveau d'île est <aqua>[level]"
-    required-points-to-next-level: "<green> Progression du niveau: <gold> [progress]<aqua> /<yellow> [levelcost] <green> points"
+    estimated-wait: "<green>Attente estimée : [number] secondes"
+    in-queue: "<green>Tu es numéro [number] dans la file d'attente"
+    island-level-is: "<green>Le niveau de l'île est de <aqua>[level]"
+    required-points-to-next-level: "<green>Progression du niveau : <gold>[progress]<aqua>/<yellow>[levelcost] <green>points"
     deaths: "<red>([number] morts)"
-    cooldown: "<red>Vous devez attendre <aqua>[time] <red>secondes avant de pouvoir refaire
-      cette action"
-    in-progress: "<gold> Le calcul du niveau de l'île est en cours ..."
-    time-out: "<red> Le calcul du niveau a pris trop de temps. Veuillez réessayer plus
-      tard."
+    cooldown: "<red>Tu dois attendre <aqua>[time] <red>secondes avant de pouvoir refaire ça"
+    in-progress: "<gold>Le calcul du niveau de l'île est en cours..."
+    time-out: "<red>Le calcul du niveau a pris trop de temps. Réessaie plus tard."
   donate:
-    parameters: "[hand [amount]]"
-    description: "donate blocks to permanently raise island level"
-    must-be-on-island: "<red>You must be on your island to donate blocks."
-    no-permission: "<red>You do not have permission to donate blocks on this island."
-    no-value: "<red>That block has no level value."
-    invalid-amount: "<red>Invalid amount. Use a positive number."
-    invalid-item: "<red>Seuls les blocs avec une valeur de niveau configurée peuvent être donnés."
-    empty: "<red>There are no valid blocks to donate."
-    cancelled: "<yellow>Donation cancelled. Items returned."
-    success: "<green>Donated [number] blocks for <aqua>[points]<green> points! These points are permanent."
-    confirm: "<red><bold>Confirm - Items will be DESTROYED!"
-    cancel: "<green><bold>Cancel - Return Items"
-    gui-title: "<black><bold>Donate Blocks"
-    gui-info: "<gold>Donate blocks to your island|<gray>Currently donated: <gold>[points]<gray> points|<red>Warning: donated items are|<red>destroyed and cannot be returned!"
-    preview: "<yellow>Points to add: <gold>[points]|<red>These items will be destroyed!"
-    limit-reached: "<red>La limite de don pour [material] a été atteinte."
+    parameters: "[hand [amount]] [inv]"
+    description: "donne des blocs pour augmenter le niveau de ton île pour de bon"
+    must-be-on-island: "<red>Tu dois être sur ton île pour donner des blocs."
+    no-permission: "<red>Tu n'as pas la permission de donner des blocs sur cette île."
+    no-value: "<red>Ce bloc ne rapporte aucun niveau."
+    invalid-amount: "<red>Quantité invalide. Utilise un nombre positif."
+    invalid-item: "<red>Seuls les blocs qui ont une valeur de niveau configurée peuvent être donnés."
+    empty: "<red>Aucun bloc valide à donner."
+    cancelled: "<yellow>Don annulé. Les objets t'ont été rendus."
+    success: "<green>Tu as donné [number] blocs pour <aqua>[points]<green> points ! Ces points sont permanents."
+    confirm: "<red><bold>Confirmer - Les objets seront DÉTRUITS !"
+    cancel: "<green><bold>Annuler - Récupérer les objets"
+    gui-title: "<black><bold>Donner des blocs"
+    gui-info: "<gold>Donne des blocs à ton île|<gray>Déjà donné : <gold>[points]<gray> points|<red>Attention : les objets donnés sont|<red>détruits et ne peuvent pas être rendus !"
+    preview: "<yellow>Points à ajouter : <gold>[points]|<red>Ces objets seront détruits !"
+    limit-reached: "<red>La limite de don pour [material] est atteinte."
     limit-reached-all: "<red>Tous ces blocs ont atteint leur limite de don."
-    limit-notice: "<gold>Certains blocs sont soumis à des limites|<gold>et ne seront pas donnés"
+    limit-notice: "<gold>Certains blocs ont une limite|<gold>et ne seront pas donnés"
     hand:
       keyword: "main"
-      success: "<green>Donated [number] x [material] for <aqua>[points]<green> permanent points!"
-      not-block: "<red>You must be holding a placeable block to donate."
-      confirm-prompt: "<red>About to DESTROY <gold>[number] x [material]<red> for <aqua>[points]<red> permanent points."
+      success: "<green>Tu as donné [number] x [material] pour <aqua>[points]<green> points permanents !"
+      not-block: "<red>Tu dois tenir en main un bloc qu'on peut poser pour le donner."
+      confirm-prompt: "<red>Tu vas DÉTRUIRE <gold>[number] x [material]<red> pour <aqua>[points]<red> points permanents."
     inv:
       keyword: "inv"
-      confirm-header: "<red>Ces blocs vont être DÉTRUITS de votre inventaire :"
+      confirm-header: "<red>Ces blocs de ton inventaire vont être DÉTRUITS :"
       confirm-line: "<gold>[number] x [material] <gray>= <aqua>[points]<gray> points"
       confirm-total: "<red>Total : <aqua>[points]<red> points permanents."
   top:
@@ -81,41 +85,41 @@ island:
       parameters: "[day|week|month]"
       description: "affiche le top 10 final du dernier jour, de la dernière semaine ou du dernier mois"
     gui-title: "<green>Top 10"
-    gui-heading: "<gold>[name]: <aqua>[rank]"
+    gui-heading: "<gold>[name] : <aqua>[rank]"
     island-level: "<aqua>Niveau [level]"
     warp-to: "<green>Téléportation vers l'île de [name]"
   detail:
-    description: "affiche le détail des blocs de votre île"
+    description: "affiche le détail des blocs de ton île"
   level-details:
     above-sea-level-blocks: Blocs au-dessus du niveau de la mer
-    spawners: Spawners
-    underwater-blocks: Blocs en-dessous du niveau de la mer
-    all-blocks: Total des blocs
-    no-island: "<red> Pas d'île!"
+    spawners: Générateurs de monstres
+    underwater-blocks: Blocs sous le niveau de la mer
+    all-blocks: Tous les blocs
+    no-island: "<red>Aucune île !"
     names-island: île de [name]
     syntax: "[name] x [number]"
-    hint: "<red> Exécuter level pour voir le rapport des blocs"
+    hint: "<red>Lance level pour voir le rapport des blocs"
 protection:
   flags:
     ISLAND_BLOCK_DONATION:
       description: |-
-        <green>Toggle who can donate</green>
-        <green>blocks to raise island level.</green>
-      name: Block Donation
-      hint: Block donation not allowed
+        <green>Choisis qui peut donner</green>
+        <green>des blocs pour augmenter le niveau de l'île.</green>
+      name: Don de blocs
+      hint: Le don de blocs n'est pas autorisé
 
 level:
   commands:
     value:
       parameters: "[hand|<material>]"
-      description: affiche la valeur des blocs. Ajoutez 'hand' à la fin pour afficher
-        la valeur de l'objet en main.
+      description: affiche la valeur des blocs. Ajoute 'hand' à la fin pour afficher
+        la valeur de l'objet que tu tiens en main.
   gui:
     titles:
-      top: "<black><bold> Top Islands"
-      top-view: "<black><bold> Top Islands: [view]"
-      detail-panel: "<black><bold> [name]'s island"
-      value-panel: "<black><bold> Block Values"
+      top: "<black><bold>Meilleures îles"
+      top-view: "<black><bold>Meilleures îles : [view]"
+      detail-panel: "<black><bold>Île de [name]"
+      value-panel: "<black><bold>Valeur des blocs"
     views:
       all-time: "Depuis toujours"
       today: "Aujourd'hui"
@@ -126,26 +130,26 @@ level:
       last-month: "Mois dernier"
     buttons:
       island:
-        empty: "<white><bold> [name]. place"
-        name: "<white><bold> [name]"
+        empty: "<white><bold>Place n° [name]"
+        name: "<white><bold>[name]"
         description: |-
           [owner]
           [members]
           [place]
           [level]
-        owners-island: "[player]'s Island"
-        owner: "<gray><bold> Propriétaire: <reset><aqua> [player]"
-        members-title: "<gray><bold> Membres:"
-        member: "<aqua> - [player]"
-        unknown: inconnue
-        place: "<gray><italic> [number]. <reset><gray> place"
-        level: "<gray> Level: <italic> [number]"
+        owners-island: "Île de [player]"
+        owner: "<gray><bold>Propriétaire : <reset><aqua>[player]"
+        members-title: "<gray><bold>Membres :"
+        member: "<aqua>- [player]"
+        unknown: inconnu
+        place: "<gray>Place n° <italic>[number]<reset><gray>"
+        level: "<gray>Niveau : <italic>[number]"
         period-gain: "<gray>Niveaux gagnés : <italic>[number]"
       view:
         name: "<white><bold>[view]"
         description: "<gray>[period]"
       material:
-        name: "<white><bold> [number] x [material]"
+        name: "<white><bold>[number] x [material]"
         description: |-
           [description]
           [count]
@@ -153,105 +157,101 @@ level:
           [calculated]
           [limit]
           [id]
-        id: "<gray> Block id: <yellow> [id]"
-        value: "<gray> Block value: <yellow> [number]"
-        limit: "<gray> Block limit: <yellow> [number]"
-        count: "<gray> Nombre de blocs: <yellow> [number]"
-        calculated: "<gray> Valeur calculée: <yellow> [number]"
+        id: "<gray>ID du bloc : <yellow>[id]"
+        value: "<gray>Valeur du bloc : <yellow>[number]"
+        limit: "<gray>Limite du bloc : <yellow>[number]"
+        count: "<gray>Nombre de blocs : <yellow>[number]"
+        calculated: "<gray>Valeur calculée : <yellow>[number]"
       value_blocks:
-        name: "<white><bold> Tous les Blocs avec Valeur"
+        name: "<white><bold>Tous les blocs qui ont une valeur"
         description: |-
-          <gray> Afficher tous les blocs
-          <gray> avec une valeur sur l'île.
+          <gray>Affiche tous les blocs
+          <gray>de l'île qui ont une valeur.
       all_blocks:
-        name: "<white><bold> Tous les blocs"
+        name: "<white><bold>Tous les blocs"
         description: |-
-          <gray> Afficher tous les blocs
-          <gray> sur l'île.
+          <gray>Affiche tous les blocs
+          <gray>de l'île.
       above_sea_level:
-        name: "<white><bold> Blocs au-dessus du niveau de la mer"
+        name: "<white><bold>Blocs au-dessus du niveau de la mer"
         description: |-
-          <gray> Afficher uniquement les blocs
-          <gray> qui sont au-dessus du niveau
-          <gray> de la mer.
+          <gray>Affiche uniquement les blocs
+          <gray>situés au-dessus du niveau
+          <gray>de la mer.
       underwater:
-        name: "<white><bold> Blocs sous le niveau de la mer"
+        name: "<white><bold>Blocs sous le niveau de la mer"
         description: |-
-          <gray> Afficher uniquement les blocs
-          <gray> situés sous le niveau
-          <gray> de la mer.
+          <gray>Affiche uniquement les blocs
+          <gray>situés sous le niveau
+          <gray>de la mer.
       spawner:
-        name: "<white><bold> Spawners"
-        description: "<gray> Afficher uniquement les spawners."
-        block-name: "<aqua> Spawner"
+        name: "<white><bold>Générateurs de monstres"
+        description: "<gray>Affiche uniquement les générateurs de monstres."
+        block-name: "<aqua>Générateur de monstres"
       donated:
-        name: "<white><bold>Donated Blocks"
+        name: "<white><bold>Blocs donnés"
         description: |-
-          <gray>Display blocks permanently
-          <gray>donated to island level.
+          <gray>Affiche les blocs donnés
+          <gray>pour de bon au niveau de l'île.
       filters:
         name:
-          name: "<white><bold> STrier par nom"
-          description: "<gray> Trier tous les blocs par nom."
+          name: "<white><bold>Trier par nom"
+          description: "<gray>Trie tous les blocs par nom."
         value:
-          name: "<white><bold> Trier par valeur"
-          description: "<gray> Triez tous les blocs par leur valeur."
+          name: "<white><bold>Trier par valeur"
+          description: "<gray>Trie tous les blocs par valeur."
         count:
-          name: "<white><bold> Trier par nombre"
-          description: "<gray> Trier tous les blocs par leur montant."
+          name: "<white><bold>Trier par nombre"
+          description: "<gray>Trie tous les blocs par quantité."
       value:
-        name: "<white><bold> [material]"
+        name: "<white><bold>[material]"
         description: |-
           [description]
           [value]
           [underwater]
           [limit]
           [id]
-        id: "<gray> Block id: <yellow> [id]"
-        value: "<gray> Block value: <yellow> [number]"
-        underwater: "<gray> Sous le niveau de la mer : <yellow> [number]"
-        limit: "<gray> Block limit: <yellow> [number]"
+        id: "<gray>ID du bloc : <yellow>[id]"
+        value: "<gray>Valeur du bloc : <yellow>[number]"
+        underwater: "<gray>Sous le niveau de la mer : <yellow>[number]"
+        limit: "<gray>Limite du bloc : <yellow>[number]"
       previous:
-        name: "<white><bold> Page précédente"
-        description: "<gray> Passer à la page [number]"
+        name: "<white><bold>Page précédente"
+        description: "<gray>Aller à la page [number]"
       next:
-        name: "<white><bold> Page suivante"
-        description: "<gray> Passer à la page [number]"
+        name: "<white><bold>Page suivante"
+        description: "<gray>Aller à la page [number]"
       search:
-        name: "<white><bold> Rechercher"
-        description: "<gray> Recherche une valeur \n<gray> spécifique."
-        search: "<aqua> Valeur : [value]"
+        name: "<white><bold>Rechercher"
+        description: "<gray>Recherche une valeur\n<gray>précise."
+        search: "<aqua>Valeur : [value]"
     tips:
-      click-to-view: "<yellow> Cliquez <gray> pour afficher."
-      click-to-previous: "<yellow> Cliquez <gray> pour afficher la page précédente."
-      click-to-next: "<yellow> Cliquez <gray> pour afficher la page suivante."
-      click-to-select: "<yellow> Cliquez <gray> pour sélectionner."
-      showing: "<green>Affiché actuellement."
-      left-click-to-cycle-up: "<yellow> Clic gauche <gray> pour monter."
-      right-click-to-cycle-down: "<yellow> Clic droit <gray> pour descendre."
-      left-click-to-change: "<yellow> Clic gauche <gray> pour éditer."
-      right-click-to-clear: "<yellow> Clic droit <gray> pour effacer."
-      click-to-asc: "<yellow> Cliquez <gray> pour trier par ordre croissant."
-      click-to-desc: "<yellow> Cliquez <gray> pour trier par ordre décroissant."
-      click-to-warp: "<yellow> Cliquer <gray> to warp."
-      click-to-visit: "<yellow> Cliquer <gray> pour visiter."
-      right-click-to-visit: "<yellow> Clic droit<gray> pour visiter."
+      click-to-view: "<yellow>Clique <gray>pour afficher."
+      click-to-previous: "<yellow>Clique <gray>pour afficher la page précédente."
+      click-to-next: "<yellow>Clique <gray>pour afficher la page suivante."
+      click-to-select: "<yellow>Clique <gray>pour sélectionner."
+      showing: "<green>Affiché en ce moment."
+      left-click-to-cycle-up: "<yellow>Clic gauche <gray>pour monter."
+      right-click-to-cycle-down: "<yellow>Clic droit <gray>pour descendre."
+      left-click-to-change: "<yellow>Clic gauche <gray>pour modifier."
+      right-click-to-clear: "<yellow>Clic droit <gray>pour effacer."
+      click-to-asc: "<yellow>Clique <gray>pour trier par ordre croissant."
+      click-to-desc: "<yellow>Clique <gray>pour trier par ordre décroissant."
+      click-to-warp: "<yellow>Clique <gray>pour t'y téléporter."
+      click-to-visit: "<yellow>Clique <gray>pour visiter."
+      right-click-to-visit: "<yellow>Clic droit <gray>pour visiter."
   conversations:
-    prefix: "<bold><gold> [BentoBox]: <reset>"
-    no-data: "<red> Niveau d'exécution pour voir le rapport de blocage."
+    prefix: "<bold><gold>[BentoBox] : <reset>"
+    no-data: "<red>Lance level pour voir le rapport des blocs."
     cancel-string: annuler
     exit-string: annuler, sortir, quitter
-    write-search: "<yellow> Veuillez entrer une valeur de recherche. (Ecrivez 'cancel' pour
-      quitter)"
-    search-updated: "<green> Valeur de recherche mise à jour."
-    cancelled: "<red> Conversation annulée !"
-    no-value: "<red> Cet item n'a aucune valeur."
-    unknown-item: "<red> Le '[material]' n'existe pas dans le jeu."
-    value: "<gray> La valeur de '[material]' est : <yellow>[value]"
-    value-underwater: "<gray> La valeur de '[material]' sous le niveau de la mer : <yellow>[value]"
-    empty-hand: "<red> Il n'y a pas de blocs dans votre main"
-    you-have: "<gray> Vous en avez [number] au dernier décompte."
-    you-can-place: "<gray> Vous pouvez en placer jusqu'à [number] et les faire compter"
-meta:
-  authors:
-    '0': plagoutte
+    write-search: "<yellow>Entre une valeur à rechercher. (Écris 'annuler' pour quitter)"
+    search-updated: "<green>Valeur de recherche mise à jour."
+    cancelled: "<red>Conversation annulée !"
+    no-value: "<red>Cet objet n'a aucune valeur."
+    unknown-item: "<red>'[material]' n'existe pas dans le jeu."
+    value: "<gray>La valeur de '[material]' est : <yellow>[value]"
+    value-underwater: "<gray>La valeur de '[material]' sous le niveau de la mer : <yellow>[value]"
+    empty-hand: "<red>Tu n'as aucun bloc en main"
+    you-have: "<gray>Tu en as [number] au dernier décompte."
+    you-can-place: "<gray>Tu peux en poser jusqu'à [number] qui seront comptés"
