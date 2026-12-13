@@ -15,6 +15,13 @@ admin:
         -20 ajoute 20 niveaux
       changed: "<green>Le handicap initial de l'île est passé de [number] à [new_number]."
       invalid-level: "<red>Handicap invalide. Utilise un nombre entier."
+    setvalue:
+      parameters: "<bloc> <valeur>"
+      description: "définit la valeur d'un bloc dans blockconfig.yml"
+      changed: "<green>[block] vaut maintenant [new_number] (avant : [number])."
+      unknown-block: "<red>Bloc inconnu : [block]"
+      invalid-value: "<red>Valeur invalide. Utilise un nombre entier."
+      not-saved: "<red>Impossible d'enregistrer blockconfig.yml. Regarde la console."
   levelstatus:
     description: affiche le nombre d'îles en file d'attente pour l'analyse
     islands-in-queue: "<green>Îles en file d'attente : [number]"

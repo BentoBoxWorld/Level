@@ -16,6 +16,13 @@ admin:
         -20 will add 20 levels
       changed: "<green>Initial island handicap changed from [number] to [new_number]."
       invalid-level: "<red>Invalid handicap. Use an integer."
+    setvalue:
+      parameters: "<block> <value>"
+      description: "set the value of a block in blockconfig.yml"
+      changed: "<green>[block] is now worth [new_number] (was [number])."
+      unknown-block: "<red>Unknown block: [block]"
+      invalid-value: "<red>Invalid value. Use an integer."
+      not-saved: "<red>Could not save blockconfig.yml. Check the console."
   levelstatus:
     description: "show how many islands are in the queue for scanning"
     islands-in-queue: "<green>Islands in queue: [number]"

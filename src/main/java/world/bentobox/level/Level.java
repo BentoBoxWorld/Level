@@ -39,6 +39,7 @@ import world.bentobox.level.calculators.Pipeliner;
 import world.bentobox.level.commands.AdminLevelCommand;
 import world.bentobox.level.commands.AdminLevelStatusCommand;
 import world.bentobox.level.commands.AdminSetInitialLevelCommand;
+import world.bentobox.level.commands.AdminSetValueCommand;
 import world.bentobox.level.commands.AdminStatsCommand;
 import world.bentobox.level.commands.AdminTopCommand;
 import world.bentobox.level.commands.IslandDetailCommand;
@@ -299,6 +300,7 @@ public class Level extends Addon {
                 new AdminSetInitialLevelCommand(this, adminCommand);
             }
             new AdminStatsCommand(this, adminCommand);
+            new AdminSetValueCommand(this, adminCommand);
         });
         gm.getPlayerCommand().ifPresent(playerCmd -> {
             new IslandLevelCommand(this, playerCmd);
@@ -339,6 +341,28 @@ public class Level extends Addon {
                 });
             }
         });
+    }
+
+    /**
+     * Change the value of a block in the blocks section of blockconfig.yml, then reload the
+     * block values so the change applies to the next level calculation.
+     * @param key block value key, e.g. diamond_block or zombie_spawner
+     * @param value new value
+     * @return true if the file was saved
+     */
+    public boolean setBlockValue(String key, int value) {
+        File file = new File(this.getDataFolder(), "blockconfig.yml");
+        YamlConfiguration config = new YamlConfiguration();
+        try {
+            config.load(file);
+            config.set("blocks." + key, value);
+            config.save(file);
+        } catch (IOException | InvalidConfigurationException e) {
+            logError("Could not save blockconfig.yml: " + e.getMessage());
+            return false;
+        }
+        loadBlockSettings();
+        return true;
     }
 
     private void loadBlockSettings() {

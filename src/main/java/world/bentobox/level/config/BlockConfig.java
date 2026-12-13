@@ -105,6 +105,14 @@ public class BlockConfig {
                 .forEach(m -> blocks.set(m, 1)); // Add a default value of 1
     }
 
+    /**
+     * @param key block value key, lower case and without the minecraft namespace
+     * @return true if the key can be listed in the blocks section
+     */
+    public boolean isValidKey(String key) {
+        return isMaterial(key) || isSpawner(key) || isOther(key);
+    }
+
     private boolean isOther(String key) {
         // Maybe a custom name space
         if (key.startsWith("oraxen:") && BentoBox.getInstance().getHooks().getHook("Oraxen").isPresent()) {

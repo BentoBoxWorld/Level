@@ -242,7 +242,7 @@ class LevelTest extends CommonTestSetup {
         addon.allLoaded();
 		verify(plugin).log("[Level] Level hooking into BSkyBlock");
         verify(cmd, times(5)).getAddon(); // 5 commands
-		verify(adminCmd, times(5)).getAddon(); // Five commands
+		verify(adminCmd, times(6)).getAddon(); // Six commands
 		// Placeholders
 		verify(phm).registerPlaceholder(eq(addon), eq("bskyblock_island_level"), any());
 		verify(phm).registerPlaceholder(eq(addon), eq("bskyblock_visited_island_level"), any());
@@ -258,6 +258,18 @@ class LevelTest extends CommonTestSetup {
         verify(plugin).log("[Level] Level Addon: No such world in blockconfig.yml : acidisland_world");
 
 	}
+
+    @Test
+    void testSetBlockValueSavesAndReloads() {
+        mockedBukkit.when(() -> Bukkit.getWorld("acidisland_world")).thenReturn(null);
+        addon.allLoaded();
+
+        assertTrue(addon.setBlockValue("diamond_block", 500));
+
+        assertEquals(Integer.valueOf(500), addon.getBlockConfig().getBlockValues().get("diamond_block"));
+        YamlConfiguration saved = YamlConfiguration.loadConfiguration(new File(addon.getDataFolder(), "blockconfig.yml"));
+        assertEquals(500, saved.getInt("blocks.diamond_block"));
+    }
 
     @Test
     void testItemsAdderItemsAreLoadedWhenDataBecomesAvailable() throws Exception {
@@ -369,7 +381,7 @@ class LevelTest extends CommonTestSetup {
 		// 4 player commands (level, top, value, donate) — no detail
 		verify(cmd, times(4)).getAddon();
 		// Admin command count is unchanged
-		verify(adminCmd, times(5)).getAddon();
+		verify(adminCmd, times(6)).getAddon();
 	}
 
 }
