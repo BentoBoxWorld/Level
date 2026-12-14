@@ -25,6 +25,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.List;
 import java.util.jar.JarEntry;
@@ -220,6 +221,8 @@ class LevelTest extends CommonTestSetup {
 	@Override
 	@AfterEach
 	protected void tearDown() throws Exception {
+        // Some tests write their own block config
+        new File(addon.getDataFolder(), "blockconfig.yml").delete();
         super.tearDown();
 		deleteAll(new File("database"));
 	}
@@ -264,11 +267,46 @@ class LevelTest extends CommonTestSetup {
         mockedBukkit.when(() -> Bukkit.getWorld("acidisland_world")).thenReturn(null);
         addon.allLoaded();
 
-        assertTrue(addon.setBlockValue("diamond_block", 500));
+        assertEquals(Level.SetValueResult.CHANGED, addon.setBlockValue("diamond_block", 500, null));
 
         assertEquals(Integer.valueOf(500), addon.getBlockConfig().getBlockValues().get("diamond_block"));
         YamlConfiguration saved = YamlConfiguration.loadConfiguration(new File(addon.getDataFolder(), "blockconfig.yml"));
         assertEquals(500, saved.getInt("blocks.diamond_block"));
+    }
+
+    @Test
+    void testSetBlockValueForAllWorldsRemovesWorldEntries() throws IOException {
+        File file = new File(addon.getDataFolder(), "blockconfig.yml");
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("blocks.DIAMOND_BLOCK", 100);
+        config.set("worlds.world_a.diamond_block", 7);
+        config.set("worlds.world_a.dirt", 2);
+        config.set("worlds.world_b.Diamond_Block", 8);
+        config.save(file);
+        assertEquals(List.of("world_a", "world_b"), addon.getWorldsWithValue("diamond_block"));
+
+        addon.setBlockValue("diamond_block", 500, null);
+
+        YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+        assertEquals(500, saved.getInt("blocks.diamond_block"));
+        assertEquals(Set.of("dirt"), saved.getConfigurationSection("worlds.world_a").getKeys(false));
+        assertTrue(saved.getConfigurationSection("worlds.world_b") == null
+                || saved.getConfigurationSection("worlds.world_b").getKeys(false).isEmpty());
+        assertTrue(addon.getWorldsWithValue("diamond_block").isEmpty());
+    }
+
+    @Test
+    void testSetBlockValueForOneWorld() throws IOException {
+        File file = new File(addon.getDataFolder(), "blockconfig.yml");
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("blocks.diamond_block", 100);
+        config.save(file);
+
+        addon.setBlockValue("diamond_block", 500, "world_a");
+
+        YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+        assertEquals(100, saved.getInt("blocks.diamond_block"));
+        assertEquals(500, saved.getInt("worlds.world_a.diamond_block"));
     }
 
     @Test

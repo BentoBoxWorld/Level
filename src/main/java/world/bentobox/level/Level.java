@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.EventHandler;
@@ -344,28 +345,79 @@ public class Level extends Addon {
     }
 
     /**
-     * Change the value of a block in the blocks section of blockconfig.yml, then reload the
-     * block values so the change applies to the next level calculation.
+     * Change the value of a block in blockconfig.yml, then reload the block values so the
+     * change applies to the next level calculation.
      * @param key block value key, e.g. diamond_block or zombie_spawner
      * @param value new value
-     * @return true if the file was saved
+     * @param world name of the world section to set it in, or null to set it in the blocks section
+     * for all worlds, which removes the block from every world section
+     * @return the result
      */
-    public boolean setBlockValue(String key, int value) {
+    public SetValueResult setBlockValue(String key, int value, @Nullable String world) {
         File file = new File(this.getDataFolder(), "blockconfig.yml");
         YamlConfiguration config = new YamlConfiguration();
         try {
             config.load(file);
-            config.set("blocks." + key, value);
+            if (world == null) {
+                setIn(config, "blocks", key, value);
+                // The value is for all worlds now
+                ConfigurationSection worlds = config.getConfigurationSection("worlds");
+                if (worlds != null) {
+                    worlds.getKeys(false).forEach(w -> removeFrom(worlds.getConfigurationSection(w), key));
+                }
+            } else {
+                setIn(config, "worlds." + world, key, value);
+            }
             config.save(file);
         } catch (IOException | InvalidConfigurationException e) {
             logError("Could not save blockconfig.yml: " + e.getMessage());
-            return false;
+            return SetValueResult.NOT_SAVED;
         }
-        loadBlockSettings();
-        return true;
+        return loadBlockSettings() ? SetValueResult.CHANGED : SetValueResult.NOT_RELOADED;
     }
 
-    private void loadBlockSettings() {
+    /**
+     * Result of {@link #setBlockValue(String, int, String)}
+     */
+    public enum SetValueResult {
+        CHANGED, NOT_SAVED, NOT_RELOADED
+    }
+
+    private static void setIn(YamlConfiguration config, String path, String key, int value) {
+        ConfigurationSection section = config.isConfigurationSection(path) ? config.getConfigurationSection(path)
+                : config.createSection(path);
+        // Replace the entry even if it is spelled with different capitals
+        removeFrom(section, key);
+        section.set(key, value);
+    }
+
+    private static void removeFrom(@Nullable ConfigurationSection section, String key) {
+        if (section != null) {
+            section.getKeys(false).stream().filter(k -> k.equalsIgnoreCase(key)).toList()
+                    .forEach(k -> section.set(k, null));
+        }
+    }
+
+    /**
+     * @param key block value key
+     * @return names of the world sections in blockconfig.yml that have their own value for this block
+     */
+    public List<String> getWorldsWithValue(String key) {
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(new File(this.getDataFolder(), "blockconfig.yml"));
+        ConfigurationSection worlds = config.getConfigurationSection("worlds");
+        if (worlds == null) {
+            return List.of();
+        }
+        return worlds.getKeys(false).stream().filter(w -> {
+            ConfigurationSection section = worlds.getConfigurationSection(w);
+            return section != null && section.getKeys(false).stream().anyMatch(k -> k.equalsIgnoreCase(key));
+        }).toList();
+    }
+
+    /**
+     * @return true if the block values were loaded
+     */
+    private boolean loadBlockSettings() {
         // Save the default blockconfig.yml
         this.saveResource("blockconfig.yml", false);
 
@@ -375,6 +427,7 @@ public class Level extends Addon {
             blockValues.load(file);
             // Load the block config class
             blockConfig = new BlockConfig(this, blockValues, file);
+            return true;
         } catch (IOException | InvalidConfigurationException e) {
             if (blockConfig == null) {
                 logError("Level blockconfig.yml settings could not load! Addon disabled.");
@@ -382,8 +435,8 @@ public class Level extends Addon {
             } else {
                 logError("Level blockconfig.yml could not be reloaded. Keeping the last valid configuration.");
             }
+            return false;
         }
-
     }
 
     /**
