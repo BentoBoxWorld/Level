@@ -2,6 +2,7 @@ package world.bentobox.level;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -16,10 +17,12 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,7 +33,8 @@ import java.util.logging.Logger;
 
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.event.HandlerList;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.eclipse.jdt.annotation.NonNull;
 import org.junit.jupiter.api.AfterAll;
@@ -38,7 +42,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -257,7 +260,7 @@ class LevelTest extends CommonTestSetup {
 	}
 
     @Test
-    void testItemsAdderItemsAreLoadedWhenDataBecomesAvailable() throws IOException {
+    void testItemsAdderItemsAreLoadedWhenDataBecomesAvailable() throws Exception {
         String itemId = "test_pack:donation_token";
         String unknownId = "test_pack:unknown_token";
         String unknownListing = "[Level] Unknown listing in blocks section: " + unknownId;
@@ -271,19 +274,17 @@ class LevelTest extends CommonTestSetup {
         itemsAdderMock.when(() -> ItemsAdderHook.isInRegistry(anyString())).thenReturn(false);
 
         mockedBukkit.when(Bukkit::isPrimaryThread).thenReturn(true);
-        var eventPlugin = MockBukkit.createMockPlugin();
+        // Keep the registered listeners so the event can be delivered to them directly
+        List<Listener> listeners = new ArrayList<>();
         doAnswer(invocation -> {
-            server.getPluginManager().registerEvents(invocation.getArgument(1), eventPlugin);
+            listeners.add(invocation.getArgument(1));
             return null;
         }).when(am).registerListener(eq(addon), any(Listener.class));
 
         try (MockedStatic<ItemsAdder> itemsAdder = Mockito.mockStatic(ItemsAdder.class);
                 MockedStatic<CustomStack> customItems = Mockito.mockStatic(CustomStack.class);
                 MockedStatic<ItemsAdderLoadDataEvent> itemEvents = Mockito.mockStatic(ItemsAdderLoadDataEvent.class)) {
-            HandlerList handlers = new HandlerList();
-            itemEvents.when(ItemsAdderLoadDataEvent::getHandlerList).thenReturn(handlers);
             ItemsAdderLoadDataEvent loaded = mock(ItemsAdderLoadDataEvent.class);
-            when(loaded.getHandlers()).thenReturn(handlers);
             itemsAdder.when(ItemsAdder::areItemsLoaded).thenReturn(false);
 
             addon.allLoaded();
@@ -294,7 +295,7 @@ class LevelTest extends CommonTestSetup {
 
             itemsAdder.when(ItemsAdder::areItemsLoaded).thenReturn(true);
             customItems.when(() -> CustomStack.isInRegistry(itemId)).thenReturn(true);
-            server.getPluginManager().callEvent(loaded);
+            callEvent(listeners, loaded);
 
             ArgumentCaptor<Runnable> reload = ArgumentCaptor.forClass(Runnable.class);
             verify(sch).runTask(eq(plugin), reload.capture());
@@ -305,6 +306,25 @@ class LevelTest extends CommonTestSetup {
             verify(plugin).logError(unknownListing);
             verify(plugin, never()).logError("[Level] Unknown listing in blocks section: " + itemId);
         }
+    }
+
+    /**
+     * Deliver an event to every {@code @EventHandler} method that accepts it, as Bukkit's
+     * plugin manager would, without needing a MockBukkit mock plugin.
+     */
+    private static void callEvent(List<Listener> listeners, Event event) throws ReflectiveOperationException {
+        int delivered = 0;
+        for (Listener listener : listeners) {
+            for (Method method : listener.getClass().getMethods()) {
+                if (method.isAnnotationPresent(EventHandler.class) && method.getParameterCount() == 1
+                        && method.getParameterTypes()[0].isInstance(event)) {
+                    method.setAccessible(true);
+                    method.invoke(listener, event);
+                    delivered++;
+                }
+            }
+        }
+        assertTrue(delivered > 0, "No listener handled " + event.getClass().getSimpleName());
     }
 
 	/**
