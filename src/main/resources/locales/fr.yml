@@ -15,6 +15,21 @@ admin:
         -20 ajoute 20 niveaux
       changed: "<green>Le handicap initial de l'île est passé de [number] à [new_number]."
       invalid-level: "<red>Handicap invalide. Utilise un nombre entier."
+    setvalue:
+      parameters: "<bloc> <valeur> [monde]"
+      description: "définit la valeur d'un bloc dans blockconfig.yml"
+      confirm-all: "<green>Mettre [block] à [number] dans tous les mondes."
+      confirm-removes: "<yellow>Cela supprime les valeurs de ce bloc dans ces sections de monde : [worlds]"
+      confirm-world: "<green>Mettre [block] à [number] seulement dans [name]."
+      overworld-note: "<gray>Son nether et son end utilisent aussi cette valeur, sauf s'ils ont la leur."
+      dimension-note: "<gray>Dans ce monde, cela remplace la valeur de l'overworld."
+      next-calculation: "<gray>Les îles utilisent la nouvelle valeur à leur prochain calcul de niveau."
+      changed: "<green>[block] vaut maintenant [number]. Les îles l'utilisent à leur prochain calcul de niveau."
+      unknown-block: "<red>Bloc inconnu : [block]"
+      unknown-world: "<red>Monde inconnu : [name]"
+      invalid-value: "<red>Valeur invalide. Utilise un nombre entier."
+      not-saved: "<red>Impossible d'enregistrer blockconfig.yml. Regarde la console."
+      not-reloaded: "<red>Enregistré dans blockconfig.yml mais impossible de recharger. Regarde la console."
   levelstatus:
     description: affiche le nombre d'îles en file d'attente pour l'analyse
     islands-in-queue: "<green>Îles en file d'attente : [number]"

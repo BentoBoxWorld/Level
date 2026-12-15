@@ -3,6 +3,7 @@ package world.bentobox.level.config;
 import java.io.File;
 import java.io.IOException;
 import java.util.EnumMap;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +42,7 @@ public class BlockConfig {
     private final Map<World, Map<String, Integer>> worldBlockValues = new HashMap<>();
     private final Map<World, Map<EntityType, Integer>> worldSpawnerValues = new HashMap<>();
     private final List<String> hiddenBlocks;
+    private final List<String> blockNames = new ArrayList<>();
     private Map<EntityType, Integer> spawnerValues = new EnumMap<>(EntityType.class);
     private Level addon;
 
@@ -72,6 +74,7 @@ public class BlockConfig {
                 if (isMaterial(key) || isSpawner(key) || isOther(key)) {
                     // Store for lookup
                     this.blockValues.put(key.toLowerCase(Locale.ENGLISH), blocks.getInt(key));
+                    blockNames.add(key);
                 } else {
                     reportUnknownListing(key);
                 }
@@ -105,6 +108,14 @@ public class BlockConfig {
                 .forEach(m -> blocks.set(m, 1)); // Add a default value of 1
     }
 
+    /**
+     * @param key block value key, lower case and without the minecraft namespace
+     * @return true if the key can be listed in the blocks section
+     */
+    public boolean isValidKey(String key) {
+        return isMaterial(key) || isSpawner(key) || isOther(key);
+    }
+
     private boolean isOther(String key) {
         // Maybe a custom name space
         if (key.startsWith("oraxen:") && BentoBox.getInstance().getHooks().getHook("Oraxen").isPresent()) {
@@ -133,13 +144,15 @@ public class BlockConfig {
         if (key.endsWith(SPAWNER)) {
             // Spawner
             String name = key.substring(0, key.length() - 8);
-            return Registry.ENTITY_TYPE.get(NamespacedKey.fromString(name)) != null;
+            NamespacedKey nk = NamespacedKey.fromString(name);
+            return nk != null && Registry.ENTITY_TYPE.get(nk) != null;
         }
         return false;
     }
 
     private boolean isMaterial(String key) {
-        return Registry.MATERIAL.get(NamespacedKey.fromString(key)) != null;
+        NamespacedKey nk = NamespacedKey.fromString(key);
+        return nk != null && Registry.MATERIAL.get(nk) != null;
     }
 
     /**
@@ -307,6 +320,13 @@ public class BlockConfig {
      */
     public Map<String, Integer> getBlockValues() {
         return blockValues;
+    }
+
+    /**
+     * @return the keys of the blocks section, spelled as in the file
+     */
+    public List<String> getBlockNames() {
+        return blockNames;
     }
 
     /**
