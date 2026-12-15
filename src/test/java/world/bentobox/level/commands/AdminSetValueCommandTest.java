@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,6 +94,13 @@ class AdminSetValueCommandTest extends CommonTestSetup {
     void testInvalidValue() {
         assertFalse(cmd.canExecute(user, "setvalue", List.of("diamond_block", "lots")));
         verify(user).sendMessage("admin.level.setvalue.invalid-value");
+    }
+
+    @Test
+    void testTrailingDotAndOverflowValuesAreRejected() {
+        assertFalse(cmd.canExecute(user, "setvalue", List.of("diamond_block", "5.")));
+        assertFalse(cmd.canExecute(user, "setvalue", List.of("diamond_block", "99999999999")));
+        verify(user, times(2)).sendMessage("admin.level.setvalue.invalid-value");
     }
 
     @Test

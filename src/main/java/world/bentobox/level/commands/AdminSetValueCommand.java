@@ -51,7 +51,7 @@ public class AdminSetValueCommand extends ConfirmableCommand {
             user.sendMessage(REF + "unknown-block", BLOCK, args.get(0));
             return false;
         }
-        if (!Util.isInteger(args.get(1), true)) {
+        if (!isInt(args.get(1))) {
             user.sendMessage(REF + "invalid-value");
             return false;
         }
@@ -69,6 +69,19 @@ public class AdminSetValueCommand extends ConfirmableCommand {
         World world = args.size() == 3 ? findWorld(args.get(2)) : null;
         askConfirmation(user, prompt(user, key, value, world), () -> setValue(user, key, value, world));
         return true;
+    }
+
+    /**
+     * Util.isInteger accepts a trailing dot, such as "5.", without parsing it, so parse here
+     * to make sure execute can.
+     */
+    private static boolean isInt(String arg) {
+        try {
+            Integer.parseInt(arg);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     /**
