@@ -363,7 +363,13 @@ public class Level extends Addon {
                 // The value is for all worlds now
                 ConfigurationSection worlds = config.getConfigurationSection("worlds");
                 if (worlds != null) {
-                    worlds.getKeys(false).forEach(w -> removeFrom(worlds.getConfigurationSection(w), key));
+                    for (String w : worlds.getKeys(false)) {
+                        ConfigurationSection section = worlds.getConfigurationSection(w);
+                        // Drop a world section this leaves empty, rather than leaving "world: {}" behind
+                        if (removeFrom(section, key) && section.getKeys(false).isEmpty()) {
+                            worlds.set(w, null);
+                        }
+                    }
                 }
             } else {
                 setIn(config, "worlds." + world, key, value);
@@ -386,16 +392,24 @@ public class Level extends Addon {
     private static void setIn(YamlConfiguration config, String path, String key, int value) {
         ConfigurationSection section = config.isConfigurationSection(path) ? config.getConfigurationSection(path)
                 : config.createSection(path);
-        // Replace the entry even if it is spelled with different capitals
-        removeFrom(section, key);
+        // Replace entries spelled with different capitals. An entry spelled the same is set where it
+        // is, so the block keeps its place in the file.
+        section.getKeys(false).stream().filter(k -> !k.equals(key) && k.equalsIgnoreCase(key)).toList()
+                .forEach(k -> section.set(k, null));
         section.set(key, value);
     }
 
-    private static void removeFrom(@Nullable ConfigurationSection section, String key) {
-        if (section != null) {
-            section.getKeys(false).stream().filter(k -> k.equalsIgnoreCase(key)).toList()
-                    .forEach(k -> section.set(k, null));
+    /**
+     * Remove a block from a section, however its name is capitalized
+     * @return true if anything was removed
+     */
+    private static boolean removeFrom(@Nullable ConfigurationSection section, String key) {
+        if (section == null) {
+            return false;
         }
+        List<String> keys = section.getKeys(false).stream().filter(k -> k.equalsIgnoreCase(key)).toList();
+        keys.forEach(k -> section.set(k, null));
+        return !keys.isEmpty();
     }
 
     /**

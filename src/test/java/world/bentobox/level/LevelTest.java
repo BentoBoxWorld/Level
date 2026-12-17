@@ -1,6 +1,7 @@
 package world.bentobox.level;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -282,6 +283,7 @@ class LevelTest extends CommonTestSetup {
         config.set("worlds.world_a.diamond_block", 7);
         config.set("worlds.world_a.dirt", 2);
         config.set("worlds.world_b.Diamond_Block", 8);
+        config.createSection("worlds.world_c");
         config.save(file);
         assertEquals(List.of("world_a", "world_b"), addon.getWorldsWithValue("diamond_block"));
 
@@ -290,9 +292,28 @@ class LevelTest extends CommonTestSetup {
         YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
         assertEquals(500, saved.getInt("blocks.diamond_block"));
         assertEquals(Set.of("dirt"), saved.getConfigurationSection("worlds.world_a").getKeys(false));
-        assertTrue(saved.getConfigurationSection("worlds.world_b") == null
-                || saved.getConfigurationSection("worlds.world_b").getKeys(false).isEmpty());
+        // world_b only had this block, so the section is removed rather than left empty
+        assertFalse(saved.contains("worlds.world_b"));
+        // An empty section that did not list the block is left alone
+        assertTrue(saved.isConfigurationSection("worlds.world_c"));
         assertTrue(addon.getWorldsWithValue("diamond_block").isEmpty());
+    }
+
+    @Test
+    void testSetBlockValueKeepsTheBlocksPlaceInTheFile() throws IOException {
+        File file = new File(addon.getDataFolder(), "blockconfig.yml");
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("blocks.dirt", 1);
+        config.set("blocks.diamond_block", 100);
+        config.set("blocks.stone", 1);
+        config.save(file);
+
+        addon.setBlockValue("diamond_block", 500, null);
+
+        YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+        assertEquals(500, saved.getInt("blocks.diamond_block"));
+        assertEquals(List.of("dirt", "diamond_block", "stone"),
+                List.copyOf(saved.getConfigurationSection("blocks").getKeys(false)).subList(0, 3));
     }
 
     @Test
