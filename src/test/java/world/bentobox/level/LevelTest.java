@@ -1,7 +1,9 @@
 package world.bentobox.level;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -16,12 +18,15 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.List;
 import java.util.jar.JarEntry;
@@ -30,7 +35,8 @@ import java.util.logging.Logger;
 
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.event.HandlerList;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.eclipse.jdt.annotation.NonNull;
 import org.junit.jupiter.api.AfterAll;
@@ -38,7 +44,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -217,6 +222,8 @@ class LevelTest extends CommonTestSetup {
 	@Override
 	@AfterEach
 	protected void tearDown() throws Exception {
+        // Some tests write their own block config
+        new File(addon.getDataFolder(), "blockconfig.yml").delete();
         super.tearDown();
 		deleteAll(new File("database"));
 	}
@@ -239,7 +246,7 @@ class LevelTest extends CommonTestSetup {
         addon.allLoaded();
 		verify(plugin).log("[Level] Level hooking into BSkyBlock");
         verify(cmd, times(5)).getAddon(); // 5 commands
-		verify(adminCmd, times(5)).getAddon(); // Five commands
+		verify(adminCmd, times(6)).getAddon(); // Six commands
 		// Placeholders
 		verify(phm).registerPlaceholder(eq(addon), eq("bskyblock_island_level"), any());
 		verify(phm).registerPlaceholder(eq(addon), eq("bskyblock_visited_island_level"), any());
@@ -257,7 +264,74 @@ class LevelTest extends CommonTestSetup {
 	}
 
     @Test
-    void testItemsAdderItemsAreLoadedWhenDataBecomesAvailable() throws IOException {
+    void testSetBlockValueSavesAndReloads() {
+        mockedBukkit.when(() -> Bukkit.getWorld("acidisland_world")).thenReturn(null);
+        addon.allLoaded();
+
+        assertEquals(Level.SetValueResult.CHANGED, addon.setBlockValue("diamond_block", 500, null));
+
+        assertEquals(Integer.valueOf(500), addon.getBlockConfig().getBlockValues().get("diamond_block"));
+        YamlConfiguration saved = YamlConfiguration.loadConfiguration(new File(addon.getDataFolder(), "blockconfig.yml"));
+        assertEquals(500, saved.getInt("blocks.diamond_block"));
+    }
+
+    @Test
+    void testSetBlockValueForAllWorldsRemovesWorldEntries() throws IOException {
+        File file = new File(addon.getDataFolder(), "blockconfig.yml");
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("blocks.DIAMOND_BLOCK", 100);
+        config.set("worlds.world_a.diamond_block", 7);
+        config.set("worlds.world_a.dirt", 2);
+        config.set("worlds.world_b.Diamond_Block", 8);
+        config.createSection("worlds.world_c");
+        config.save(file);
+        assertEquals(List.of("world_a", "world_b"), addon.getWorldsWithValue("diamond_block"));
+
+        addon.setBlockValue("diamond_block", 500, null);
+
+        YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+        assertEquals(500, saved.getInt("blocks.diamond_block"));
+        assertEquals(Set.of("dirt"), saved.getConfigurationSection("worlds.world_a").getKeys(false));
+        // world_b only had this block, so the section is removed rather than left empty
+        assertFalse(saved.contains("worlds.world_b"));
+        // An empty section that did not list the block is left alone
+        assertTrue(saved.isConfigurationSection("worlds.world_c"));
+        assertTrue(addon.getWorldsWithValue("diamond_block").isEmpty());
+    }
+
+    @Test
+    void testSetBlockValueKeepsTheBlocksPlaceInTheFile() throws IOException {
+        File file = new File(addon.getDataFolder(), "blockconfig.yml");
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("blocks.dirt", 1);
+        config.set("blocks.diamond_block", 100);
+        config.set("blocks.stone", 1);
+        config.save(file);
+
+        addon.setBlockValue("diamond_block", 500, null);
+
+        YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+        assertEquals(500, saved.getInt("blocks.diamond_block"));
+        assertEquals(List.of("dirt", "diamond_block", "stone"),
+                List.copyOf(saved.getConfigurationSection("blocks").getKeys(false)).subList(0, 3));
+    }
+
+    @Test
+    void testSetBlockValueForOneWorld() throws IOException {
+        File file = new File(addon.getDataFolder(), "blockconfig.yml");
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("blocks.diamond_block", 100);
+        config.save(file);
+
+        addon.setBlockValue("diamond_block", 500, "world_a");
+
+        YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+        assertEquals(100, saved.getInt("blocks.diamond_block"));
+        assertEquals(500, saved.getInt("worlds.world_a.diamond_block"));
+    }
+
+    @Test
+    void testItemsAdderItemsAreLoadedWhenDataBecomesAvailable() throws Exception {
         String itemId = "test_pack:donation_token";
         String unknownId = "test_pack:unknown_token";
         String unknownListing = "[Level] Unknown listing in blocks section: " + unknownId;
@@ -271,19 +345,17 @@ class LevelTest extends CommonTestSetup {
         itemsAdderMock.when(() -> ItemsAdderHook.isInRegistry(anyString())).thenReturn(false);
 
         mockedBukkit.when(Bukkit::isPrimaryThread).thenReturn(true);
-        var eventPlugin = MockBukkit.createMockPlugin();
+        // Keep the registered listeners so the event can be delivered to them directly
+        List<Listener> listeners = new ArrayList<>();
         doAnswer(invocation -> {
-            server.getPluginManager().registerEvents(invocation.getArgument(1), eventPlugin);
+            listeners.add(invocation.getArgument(1));
             return null;
         }).when(am).registerListener(eq(addon), any(Listener.class));
 
         try (MockedStatic<ItemsAdder> itemsAdder = Mockito.mockStatic(ItemsAdder.class);
                 MockedStatic<CustomStack> customItems = Mockito.mockStatic(CustomStack.class);
                 MockedStatic<ItemsAdderLoadDataEvent> itemEvents = Mockito.mockStatic(ItemsAdderLoadDataEvent.class)) {
-            HandlerList handlers = new HandlerList();
-            itemEvents.when(ItemsAdderLoadDataEvent::getHandlerList).thenReturn(handlers);
             ItemsAdderLoadDataEvent loaded = mock(ItemsAdderLoadDataEvent.class);
-            when(loaded.getHandlers()).thenReturn(handlers);
             itemsAdder.when(ItemsAdder::areItemsLoaded).thenReturn(false);
 
             addon.allLoaded();
@@ -294,7 +366,7 @@ class LevelTest extends CommonTestSetup {
 
             itemsAdder.when(ItemsAdder::areItemsLoaded).thenReturn(true);
             customItems.when(() -> CustomStack.isInRegistry(itemId)).thenReturn(true);
-            server.getPluginManager().callEvent(loaded);
+            callEvent(listeners, loaded);
 
             ArgumentCaptor<Runnable> reload = ArgumentCaptor.forClass(Runnable.class);
             verify(sch).runTask(eq(plugin), reload.capture());
@@ -305,6 +377,25 @@ class LevelTest extends CommonTestSetup {
             verify(plugin).logError(unknownListing);
             verify(plugin, never()).logError("[Level] Unknown listing in blocks section: " + itemId);
         }
+    }
+
+    /**
+     * Deliver an event to every {@code @EventHandler} method that accepts it, as Bukkit's
+     * plugin manager would, without needing a MockBukkit mock plugin.
+     */
+    private static void callEvent(List<Listener> listeners, Event event) throws ReflectiveOperationException {
+        int delivered = 0;
+        for (Listener listener : listeners) {
+            for (Method method : listener.getClass().getMethods()) {
+                if (method.isAnnotationPresent(EventHandler.class) && method.getParameterCount() == 1
+                        && method.getParameterTypes()[0].isInstance(event)) {
+                    method.setAccessible(true);
+                    method.invoke(listener, event);
+                    delivered++;
+                }
+            }
+        }
+        assertTrue(delivered > 0, "No listener handled " + event.getClass().getSimpleName());
     }
 
 	/**
@@ -349,7 +440,7 @@ class LevelTest extends CommonTestSetup {
 		// 4 player commands (level, top, value, donate) — no detail
 		verify(cmd, times(4)).getAddon();
 		// Admin command count is unchanged
-		verify(adminCmd, times(5)).getAddon();
+		verify(adminCmd, times(6)).getAddon();
 	}
 
 }
