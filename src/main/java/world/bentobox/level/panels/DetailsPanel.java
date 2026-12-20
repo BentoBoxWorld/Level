@@ -236,9 +236,12 @@ public class DetailsPanel {
                 spawnerCountMap = this.levelsData.getMdCount().entrySet().stream()
                         .filter(en -> en.getKey() instanceof EntityType)
                         .collect(Collectors.toMap(en -> (EntityType) en.getKey(), Map.Entry::getValue));
-                spawnerCountMap.putAll(
-                        this.levelsData.getUwCount().entrySet().stream().filter(en -> en.getKey() instanceof EntityType)
-                                .collect(Collectors.toMap(en -> (EntityType) en.getKey(), Map.Entry::getValue)));
+                // Add those underwater to those above
+                for (Map.Entry<Object, Integer> en : this.levelsData.getUwCount().entrySet()) {
+                    if (en.getKey() instanceof EntityType type) {
+                        spawnerCountMap.merge(type, en.getValue(), Integer::sum);
+                    }
+                }
                 spawnerCountMap.entrySet().stream().sorted((Map.Entry.comparingByKey())).forEachOrdered(entry -> {
                     if (entry.getValue() > 0) {
                         this.blockCountList.add(new BlockRec(entry.getKey(), entry.getValue(), 0));
@@ -253,8 +256,8 @@ public class DetailsPanel {
                 materialCountMap.putAll(this.levelsData.getMdCount());
             }
             if (this.activeTab != Tab.ABOVE_SEA_LEVEL) {
-                // All underwater blocks.
-                materialCountMap.putAll(this.levelsData.getUwCount());
+                // All underwater blocks, added to any of the same kind above water.
+                this.levelsData.getUwCount().forEach((key, count) -> materialCountMap.merge(key, count, Integer::sum));
             }
             // Remove any hidden blocks
             materialCountMap.keySet().removeIf(this.addon.getBlockConfig()::isHiddenBlock);
