@@ -285,11 +285,20 @@ public class BlockConfig {
      */
     public boolean isHiddenBlock(Object obj) {
         if (obj instanceof String s) {
-            return hiddenBlocks.contains(s);
+            return isHiddenKey(s);
         } else if (obj instanceof Material m) {
-            return hiddenBlocks.contains(m.name());
+            return isHiddenKey(m.getKey().getKey());
         }
-        return hiddenBlocks.contains(Material.SPAWNER.name());
+        return isHiddenKey(Material.SPAWNER.getKey().getKey());
+    }
+
+    /**
+     * The list holds keys, e.g. bedrock, as that is what the config's names are converted to when it loads.
+     * @param key block key
+     * @return true if the key is listed as hidden, in any case
+     */
+    private boolean isHiddenKey(String key) {
+        return hiddenBlocks.stream().anyMatch(key::equalsIgnoreCase);
     }
 
     /**

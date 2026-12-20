@@ -117,8 +117,8 @@ public class IslandValueCommand extends CompositeCommand
             double underWater = this.addon.getSettings().getUnderWaterMultiplier();
 
             if (underWater > 1.0) {
-                Utils.sendMessage(user, user.getTranslation(this.getWorld(), "level.conversations.success-underwater",
-                        "[value]", (underWater * value) + ""), MATERIAL, displayName);
+                Utils.sendMessage(user, user.getTranslation(this.getWorld(), "level.conversations.value-underwater",
+                        "[value]", String.valueOf(underWater * value), MATERIAL, displayName));
             }
 
             // Show how many have been placed and how many are allowed
