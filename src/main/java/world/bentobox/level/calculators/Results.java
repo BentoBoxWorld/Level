@@ -44,6 +44,9 @@ public class Results {
      * Blocks not counted because they exceeded limits
      */
     final Multiset<Object> ofCount = HashMultiset.create();
+    // Blocks that were within their limit and so were given their value
+    final Multiset<Object> mdWithinLimit = HashMultiset.create();
+    final Multiset<Object> uwWithinLimit = HashMultiset.create();
     // Points counted for each block type. Values can differ between worlds, so these
     // are recorded as blocks are counted rather than worked out from the counts.
     final Map<Object, Long> mdPoints = new ConcurrentHashMap<>();

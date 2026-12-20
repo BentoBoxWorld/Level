@@ -3,7 +3,6 @@ package world.bentobox.level.calculators;
 import java.lang.reflect.Method;
 
 import org.bukkit.Location;
-import org.bukkit.Material;
 
 import world.bentobox.bentobox.BentoBox;
 
@@ -25,27 +24,11 @@ public class UltimateStackerCalc {
         // Utility class
     }
 
-    public static void addStackers(Material material, Location location, Results results, boolean belowSeaLevel,
-            int value) {
-        int amount = getStackAmount(location);
-        if (amount > 0) {
-            if (belowSeaLevel) {
-                results.underWaterBlockCount.addAndGet((long) amount * value);
-                results.uwCount.add(material);
-                results.uwPoints.merge(material, (long) amount * value, Long::sum);
-            } else {
-                results.rawBlockCount.addAndGet((long) amount * value);
-                results.mdCount.add(material);
-                results.mdPoints.merge(material, (long) amount * value, Long::sum);
-            }
-        }
-    }
-
     /**
      * @param location block location
      * @return the stack size at this location, or 0 if there is no stack or the API cannot be used
      */
-    private static int getStackAmount(Location location) {
+    static int getStackAmount(Location location) {
         if (failed) {
             return 0;
         }

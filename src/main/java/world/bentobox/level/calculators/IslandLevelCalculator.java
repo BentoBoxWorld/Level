@@ -176,16 +176,18 @@ public class IslandLevelCalculator {
      * @param belowSeaLevel - true if below sea level
      */
     private void checkBlock(String namespacedId, World world, boolean belowSeaLevel) {
-        addBlock(namespacedId, limitCountAndValue(namespacedId, world), belowSeaLevel);
+        addBlock(namespacedId, world, belowSeaLevel);
     }
 
     /**
-     * Add a counted block and its points to the results
-     * @param obj block identifier
-     * @param points points the block is worth
+     * Add a block to the results, along with its points if it is within its limit
+     * @param obj block identifier - a Material, EntityType or namespaced id
+     * @param world         - world the block is in
      * @param belowSeaLevel - true if below sea level
      */
-    private void addBlock(Object obj, int points, boolean belowSeaLevel) {
+    private void addBlock(Object obj, World world, boolean belowSeaLevel) {
+        boolean withinLimit = checkLimit(obj);
+        int points = withinLimit ? getValue(obj, world) : 0;
         if (belowSeaLevel) {
             results.underWaterBlockCount.addAndGet(points);
             results.uwCount.add(obj);
@@ -194,6 +196,9 @@ public class IslandLevelCalculator {
             results.rawBlockCount.addAndGet(points);
             results.mdCount.add(obj);
             results.mdPoints.merge(obj, (long) points, Long::sum);
+        }
+        if (withinLimit) {
+            (belowSeaLevel ? results.uwWithinLimit : results.mdWithinLimit).add(obj);
         }
     }
 
@@ -206,7 +211,7 @@ public class IslandLevelCalculator {
      * @param belowSeaLevel - true if below sea level
      */
     private void checkBlock(Material mat, World world, boolean belowSeaLevel) {
-        addBlock(mat, limitCountAndValue(mat, world), belowSeaLevel);
+        addBlock(mat, world, belowSeaLevel);
     }
 
     /**
@@ -218,7 +223,7 @@ public class IslandLevelCalculator {
      * @param belowSeaLevel - true if below sea level
      */
     private void checkSpawner(EntityType et, World world, boolean belowSeaLevel) {
-        addBlock(et, limitCountAndValue(et, world), belowSeaLevel);
+        addBlock(et, world, belowSeaLevel);
     }
 
     /**
@@ -295,11 +300,11 @@ public class IslandLevelCalculator {
             reportLines.add("Underwater block count (Multiplier = x" + addon.getSettings().getUnderWaterMultiplier()
                     + ") value");
             reportLines.add("Total number of underwater blocks = " + String.format("%,d", results.uwCount.size()));
-            reportLines.addAll(sortedReport(total, results.uwCount, results.uwPoints));
+            reportLines.addAll(sortedReport(total, results.uwCount, results.uwWithinLimit, results.uwPoints));
         }
         reportLines.add("Regular block count");
         reportLines.add("Total number of blocks = " + String.format("%,d", results.mdCount.size()));
-        reportLines.addAll(sortedReport(total, results.mdCount, results.mdPoints));
+        reportLines.addAll(sortedReport(total, results.mdCount, results.mdWithinLimit, results.mdPoints));
 
         reportLines.add(
                 "Blocks not counted because they exceeded limits: " + String.format("%,d", results.ofCount.size()));
@@ -428,32 +433,26 @@ public class IslandLevelCalculator {
     }
 
     /**
-     * Checks if the given object (Material or EntityType) has reached its limit.
-     * If it hasn't, the object's value is returned and its count is incremented.
-     * If the object is not a Material or EntityType, or if it has exceeded its limit, 0 is returned.
+     * Checks if another block of this type is within its limit. If it is, it uses up one of the
+     * places in the limit. If not, it is recorded as over the limit. This must therefore be called
+     * exactly once per block.
      *
-     * @param obj A Material or EntityType
-     * @param world the world the block is in, used for world-specific values
-     * @return The object's value if within limit, otherwise 0.
+     * @param obj A Material, EntityType or namespaced id
+     * @return true if the block should be given its value
      */
-    private int limitCountAndValue(Object obj, World world) {
-        // Only process if obj is a Material or EntityType
-        if (!(obj instanceof Material) && !(obj instanceof EntityType) && !(obj instanceof String)) {
-            return 0;
-        }
-        // Get the limit of any particular material or entity type
+    private boolean checkLimit(Object obj) {
         Integer limit = addon.getBlockConfig().getLimit(obj);
         if (limit == null) {
-            return getValue(obj, world);
+            return true;
         }
         int count = limitCount.getOrDefault(obj, 0);
-        if (count > limit) {
+        if (count >= limit) {
             // Add block to ofCount
             this.results.ofCount.add(obj);
-            return 0;
+            return false;
         }
         limitCount.put(obj, count + 1);
-        return getValue(obj, world);
+        return true;
     }
 
     /**
@@ -685,7 +684,11 @@ public class IslandLevelCalculator {
         }
         if (addon.isUltimateStackerEnabled()) {
             if (loc == null) loc = new Location(cp.world, globalX, y, globalZ);
-            UltimateStackerCalc.addStackers(m, loc, results, belowSeaLevel, limitCountAndValue(m, cp.world));
+            // Count every block in the stack individually so that limits apply to them
+            int stackAmount = UltimateStackerCalc.getStackAmount(loc);
+            for (int i = 0; i < stackAmount; i++) {
+                checkBlock(m, cp.world, belowSeaLevel);
+            }
         }
 
         // === Slab Handling ===
@@ -738,7 +741,8 @@ public class IslandLevelCalculator {
         return result;
     }
 
-    private Collection<String> sortedReport(int total, Multiset<Object> counts, Map<Object, Long> points) {
+    private Collection<String> sortedReport(int total, Multiset<Object> counts, Multiset<Object> withinLimit,
+            Map<Object, Long> points) {
         Collection<String> result = new ArrayList<>();
         Iterable<Multiset.Entry<Object>> entriesSortedByCount = Multisets.copyHighestCountFirst(counts)
                 .entrySet();
@@ -756,8 +760,8 @@ public class IslandLevelCalculator {
                 name = Util.prettifyText(str);
                 value = Objects.requireNonNullElse(addon.getBlockConfig().getValue(island.getWorld(), str), 0);
             }
-            int limit = addon.getBlockConfig().getLimit(en.getElement()) == null ? en.getCount() : Math.min(en.getCount(), addon.getBlockConfig().getLimit(en.getElement()));
-            long expected = (long) value * limit;
+            // The limit is shared between the sections of the report, so use what was counted in this one
+            long expected = (long) value * withinLimit.count(en.getElement());
             long counted = points.getOrDefault(en.getElement(), expected);
             if (counted == expected) {
                 result.add(name + ": " + String.format("%,d", en.getCount()) + " blocks x " + value + " = " + counted);
