@@ -35,6 +35,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
+import org.bukkit.plugin.IllegalPluginAccessException;
 
 
 import com.bgsoftware.wildstacker.api.WildStackerAPI;
@@ -548,7 +549,13 @@ public class IslandLevelCalculator {
         Bukkit.getScheduler().runTaskAsynchronously(BentoBox.getInstance(), () -> {
             preLoad.forEach(this::scanAsync);
             // Once they are all done, return to the main thread.
-            Bukkit.getScheduler().runTask(addon.getPlugin(), () -> result.complete(true));
+            try {
+                Bukkit.getScheduler().runTask(addon.getPlugin(), () -> result.complete(true));
+            } catch (IllegalPluginAccessException e) {
+                // The server is shutting down and the plugin was disabled during the scan, so abandon the
+                // calculation. Checking isEnabled() first would still leave a race with the main thread.
+                // The result is deliberately not completed because that would continue the scan on this thread.
+            }
         });
         return result;
     }

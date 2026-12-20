@@ -1,24 +1,34 @@
 package world.bentobox.level.calculators;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
+import org.bukkit.Chunk;
 import org.bukkit.Location;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
 import world.bentobox.bentobox.database.objects.Island;
+import world.bentobox.bentobox.managers.HooksManager;
 import world.bentobox.bentobox.managers.PlayersManager;
 import world.bentobox.level.CommonTestSetup;
 import world.bentobox.level.LevelsManager;
@@ -286,5 +296,27 @@ class IslandLevelCalculatorTidyUpTest extends CommonTestSetup {
 
         assertEquals(3000L, r.getDonatedPoints(),
                 "donated points should equal 1000 * 3 = 3000 when no limit is configured");
+    }
+
+    @Test
+    @DisplayName("Plugin disabled during an async scan: abandoned quietly, result never completes off-thread")
+    void pluginDisabledDuringScan() throws Exception {
+        HooksManager hooks = mock(HooksManager.class);
+        when(plugin.getHooks()).thenReturn(hooks);
+        when(hooks.getHook(any())).thenReturn(Optional.empty());
+        Chunk chunk = mock(Chunk.class);
+        when(chunk.getWorld()).thenReturn(world);
+        when(sch.runTask(any(), any(Runnable.class)))
+                .thenThrow(new IllegalPluginAccessException("Plugin attempted to register task while disabled"));
+        Method scanChunk = IslandLevelCalculator.class.getDeclaredMethod("scanChunk", List.class);
+        scanChunk.setAccessible(true);
+
+        CompletableFuture<?> result = (CompletableFuture<?>) scanChunk.invoke(newCalculator(), List.of(chunk));
+
+        ArgumentCaptor<Runnable> scan = ArgumentCaptor.forClass(Runnable.class);
+        verify(sch).runTaskAsynchronously(any(), scan.capture());
+        assertDoesNotThrow(() -> scan.getValue().run());
+        verify(sch).runTask(any(), any(Runnable.class));
+        assertFalse(result.isDone());
     }
 }
