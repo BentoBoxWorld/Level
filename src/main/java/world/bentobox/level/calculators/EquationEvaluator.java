@@ -58,6 +58,12 @@ public class EquationEvaluator {
             }
         }
 
+        private double parseParenthesizedExpression() throws ParseException {
+            double result = parseExpression();
+            tryToEat(')');
+            return result;
+        }
+
         private double parseFactor() throws ParseException {
             if (tryToEat('+')) {
                 return parseFactor(); // unary plus
@@ -68,8 +74,7 @@ public class EquationEvaluator {
             double x;
             int startPos = this.pos;
             if (tryToEat('(')) { // parentheses
-                x = parseExpression();
-                tryToEat(')');
+                x = parseParenthesizedExpression();
             } else if ((currentChar >= '0' && currentChar <= '9') || currentChar == '.') { // numbers
                 while ((currentChar >= '0' && currentChar <= '9') || currentChar == '.') {
                     moveToNextChar();
@@ -80,7 +85,7 @@ public class EquationEvaluator {
                     moveToNextChar();
                 }
                 String func = input.substring(startPos, this.pos);
-                x = parseFactor();
+                x = tryToEat('(') ? parseParenthesizedExpression() : parseFactor();
                 x = switch (func) {
                 case "sqrt" -> Math.sqrt(x);
                 case "sin" -> Math.sin(Math.toRadians(x));
