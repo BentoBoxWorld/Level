@@ -209,7 +209,7 @@ public class LevelsManager {
                 // Convert from level to count
                 initialCount = 0L;
                 try {
-                    initialCount = getNumBlocks(initialLevel);
+                    initialCount = getNumBlocks(initialLevel, island.getMemberSet().size());
                 } catch (Exception e) {
                     addon.logError("Could not convert legacy initial level to count, so it will be set to 0. Error is: "
                             + e.getLocalizedMessage());
@@ -231,27 +231,31 @@ public class LevelsManager {
 
     /**
      * Runs the level calculation using the current formula until the level matches the initial value, or fails.
+     * If the formula skips over the level, the first block count above it is used.
      * @param initialLevel - the old initial level
+     * @param islandMembers - number of island members
      * @return block count to obtain this level now
      * @throws ParseException if the formula for level calc is bugged
      * @throws IOException if the number of blocks cannot be found for this level
      */
-    private long getNumBlocks(final long initialLevel) throws ParseException, IOException {
-        String calcString = addon.getSettings().getLevelCalc();
-        int result = -1;
-        long calculatedLevel = 0;
-        String withCost = calcString.replace("level_cost", String.valueOf(this.addon.getSettings().getLevelCost()));
+    private long getNumBlocks(final long initialLevel, int islandMembers) throws ParseException, IOException {
+        String formula = addon.getSettings().getLevelCalc();
+        long levelCost = addon.getSettings().getLevelCost();
+        long result = 0;
+        long calculatedLevel = EquationEvaluator.evalLevel(formula, result, levelCost, islandMembers);
         long time = System.currentTimeMillis() + 10 * 1000; // 10 seconds
-        do {
-            result++;
+        while (calculatedLevel != initialLevel) {
             if (System.currentTimeMillis() > time) {
                 throw new IOException("Timeout: Blocks cannot be found to create this initial level");
             }
-            // Paste in the values to the formula
-            String withValues = withCost.replace("blocks", String.valueOf(result));
-            // Try and evaluate it
-            calculatedLevel = (long) EquationEvaluator.eval(withValues);
-        } while (calculatedLevel != initialLevel);
+            long previousLevel = calculatedLevel;
+            result++;
+            calculatedLevel = EquationEvaluator.evalLevel(formula, result, levelCost, islandMembers);
+            if (previousLevel < initialLevel && calculatedLevel > initialLevel) {
+                // Skipped over the level, e.g. 3 * sqrt(blocks) goes from 0 to 3
+                break;
+            }
+        }
         return result;
     }
 
