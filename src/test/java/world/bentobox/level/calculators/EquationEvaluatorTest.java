@@ -11,6 +11,13 @@ import org.junit.jupiter.api.Test;
  */
 class EquationEvaluatorTest {
 
+    @Test
+    void testExponentAfterFunctionCall() throws ParseException {
+        assertEquals(Math.pow(Math.log(101), 2), EquationEvaluator.eval("log(100 + 1)^2"), 0.0001D);
+        assertEquals(Math.log(10000), EquationEvaluator.eval("log(100^2)"), 0.0001D);
+        assertEquals(0.25D, EquationEvaluator.eval("sin(30)^2"), 0.0001D);
+    }
+
     /**
      * Test method for {@link world.bentobox.level.calculators.EquationEvaluator#eval(java.lang.String)}.
      * @throws ParseException
