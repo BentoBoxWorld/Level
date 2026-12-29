@@ -27,7 +27,7 @@ public class EquationEvaluator {
         }
 
         private boolean tryToEat(int charToEat) {
-            while (currentChar == ' ') {
+            while (Character.isWhitespace(currentChar)) {
                 moveToNextChar();
             }
             if (currentChar == charToEat) {
@@ -40,9 +40,14 @@ public class EquationEvaluator {
         public double evaluate() throws ParseException {
             double result = parseExpression();
             if (pos < input.length()) {
-                throw new ParseException("Unexpected character: " + (char) currentChar, pos);
+                throw unexpected(pos);
             }
             return result;
+        }
+
+        private ParseException unexpected(int position) {
+            String found = currentChar == -1 ? "end of formula" : "character '" + (char) currentChar + "'";
+            return new ParseException("Unexpected " + found + " at position " + position + " in: " + input, position);
         }
 
         private double parseExpression() throws ParseException {
@@ -60,7 +65,9 @@ public class EquationEvaluator {
 
         private double parseParenthesizedExpression() throws ParseException {
             double result = parseExpression();
-            tryToEat(')');
+            if (!tryToEat(')')) {
+                throw new ParseException("Missing closing bracket at position " + pos + " in: " + input, pos);
+            }
             return result;
         }
 
@@ -79,7 +86,13 @@ public class EquationEvaluator {
                 while ((currentChar >= '0' && currentChar <= '9') || currentChar == '.') {
                     moveToNextChar();
                 }
-                x = Double.parseDouble(input.substring(startPos, this.pos));
+                String number = input.substring(startPos, this.pos);
+                try {
+                    x = Double.parseDouble(number);
+                } catch (NumberFormatException e) {
+                    // e.g. 1.2.3 - callers only expect to handle ParseException
+                    throw new ParseException("Invalid number: " + number, startPos);
+                }
             } else if (currentChar >= 'a' && currentChar <= 'z') { // functions
                 while (currentChar >= 'a' && currentChar <= 'z') {
                     moveToNextChar();
@@ -95,7 +108,7 @@ public class EquationEvaluator {
                 default -> throw new ParseException("Unknown function: " + func, startPos);
                 };
             } else {
-                throw new ParseException("Unexpected: " + (char) currentChar, startPos);
+                throw unexpected(startPos);
             }
 
             if (tryToEat('^')) {
@@ -119,8 +132,43 @@ public class EquationEvaluator {
 
     }
 
+    /**
+     * Evaluate an equation
+     * @param equation - equation to evaluate
+     * @return result, which may be infinite or not a number
+     * @throws ParseException if the equation is missing or is not valid
+     */
     public static double eval(final String equation) throws ParseException {
+        if (equation == null) {
+            throw new ParseException("No formula", 0);
+        }
         return new Parser(equation).evaluate();
+    }
+
+    /**
+     * Evaluate the level formula from the config.
+     * <p>
+     * Values are pasted into the formula as text, so a negative number of blocks keeps its
+     * sign when raised to a power: blocks^2 is -25 when blocks is -5. This keeps the level
+     * going down as points are lost.
+     * @param formula - formula that may use blocks, level_cost and island_members
+     * @param blocks - number of points
+     * @param levelCost - level cost
+     * @param islandMembers - number of island members. Less than 1 is treated as 1 so it is safe to divide by
+     * @return level. This is 0 where the formula has no value, e.g. the log or square root of a
+     *         negative number, or the log of zero.
+     * @throws ParseException if the formula is missing or is not valid
+     */
+    public static long evalLevel(final String formula, long blocks, long levelCost, int islandMembers)
+            throws ParseException {
+        if (formula == null) {
+            throw new ParseException("No formula", 0);
+        }
+        double level = eval(formula.replace("island_members", String.valueOf(Math.max(1, islandMembers)))
+                .replace("blocks", String.valueOf(blocks))
+                .replace("level_cost", String.valueOf(levelCost)));
+        // The cast turns NaN into 0, but negative infinity, i.e. log(0), into Long.MIN_VALUE
+        return level == Double.NEGATIVE_INFINITY ? 0L : (long) level;
     }
 
 }

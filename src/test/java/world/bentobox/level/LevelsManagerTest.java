@@ -802,4 +802,24 @@ class LevelsManagerTest extends CommonTestSetup {
         assertEquals("2026-11", lm.getLastPeriod(M, world).getPeriodId());
     }
 
+    /**
+     * The legacy initial level is converted using the number of island members
+     */
+    @Test
+    void testGetInitialCountWithIslandMembers() {
+        when(island.getMemberSet()).thenReturn(ImmutableSet.of(uuid, UUID.randomUUID()));
+        when(levelsData.getInitialLevel()).thenReturn(5L);
+        settings.setLevelCalc("blocks / level_cost / island_members");
+        assertEquals(1000L, lm.getInitialCount(island));
+    }
+
+    /**
+     * 3 * sqrt(blocks) goes from 0 to 3, so there is no block count for level 2
+     */
+    @Test
+    void testGetInitialCountFormulaSkipsLevel() {
+        when(levelsData.getInitialLevel()).thenReturn(2L);
+        settings.setLevelCalc("3 * sqrt(blocks)");
+        assertEquals(1L, lm.getInitialCount(island));
+    }
 }

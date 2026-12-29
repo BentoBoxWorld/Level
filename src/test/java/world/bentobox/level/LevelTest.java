@@ -1,5 +1,6 @@
 package world.bentobox.level;
 
+import static org.mockito.ArgumentMatchers.contains;
 import static org.junit.Assert.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -125,8 +126,10 @@ class LevelTest extends CommonTestSetup {
 		Files.copy(Paths.get("src/main/resources/rewards.yml"), rewardsPath, StandardCopyOption.REPLACE_EXISTING);
 		try (JarOutputStream tempJarOutputStream = new JarOutputStream(new FileOutputStream(jFile))) {
 			// Added the new files to the jar.
-			for (Path p : List.of(path, rewardsPath)) {
-				try (FileInputStream fis = new FileInputStream(p.toFile())) {
+			for (Path p : List.of(Paths.get("config.yml"), path, rewardsPath, Paths.get("panels/top_panel.yml"),
+					Paths.get("panels/detail_panel.yml"), Paths.get("panels/value_panel.yml"),
+					Paths.get("panels/donation_panel.yml"))) {
+				try (FileInputStream fis = new FileInputStream(Paths.get("src/main/resources").resolve(p).toFile())) {
 					byte[] buffer = new byte[1024];
 					int bytesRead = 0;
 					JarEntry entry = new JarEntry(p.toString());
@@ -443,4 +446,34 @@ class LevelTest extends CommonTestSetup {
 		verify(adminCmd, times(6)).getAddon();
 	}
 
+	private void loadWithFormula(String formula) throws IOException {
+		File config = new File(addon.getDataFolder(), "config.yml");
+		config.getParentFile().mkdirs();
+		String yaml = Files.readString(Paths.get("src/main/resources/config.yml"));
+		Files.writeString(config.toPath(), yaml.replace("level-calc: blocks / level_cost", "level-calc: " + formula));
+		try {
+			addon.onLoad();
+			assertEquals(formula, addon.getSettings().getLevelCalc());
+		} finally {
+			config.delete();
+		}
+	}
+
+	/**
+	 * An invalid level formula is reported when the config loads
+	 */
+	@Test
+	void testOnLoadInvalidFormula() throws IOException {
+		loadWithFormula("sqrt(blocks / level_cost");
+		verify(plugin).logError(contains("level-calc in config.yml is not valid"));
+	}
+
+	/**
+	 * A valid level formula is not reported
+	 */
+	@Test
+	void testOnLoadValidFormula() throws IOException {
+		loadWithFormula("3 * sqrt(blocks / level_cost)");
+		verify(plugin, never()).logError(contains("level-calc"));
+	}
 }

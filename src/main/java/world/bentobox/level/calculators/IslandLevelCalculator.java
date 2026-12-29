@@ -79,6 +79,7 @@ public class IslandLevelCalculator {
     private final Results results;
     private long duration;
     private final boolean zeroIsland;
+    private boolean formulaErrorLogged;
     private final Map<Environment, World> worlds = new EnumMap<>(Environment.class);
     private final int seaHeight;
     private final List<Location> stackedBlocks = new ArrayList<>();
@@ -142,7 +143,6 @@ public class IslandLevelCalculator {
      * @return level of island
      */
     private long calculateLevel(final long rawPoints) {
-        String calcString = addon.getSettings().getLevelCalc();
         // Reduce count by initial count, if zeroing is done. In donations-only
         // mode the initial count is ignored — it was recorded from a one-off
         // scan of the starter island and would push the level wildly negative
@@ -151,18 +151,15 @@ public class IslandLevelCalculator {
         long modifiedPoints = rawPoints
                 - (isZeroing() && !addon.getSettings().isDonationsOnly()
                         ? results.initialCount.get() : 0);
-        // Paste in the values to the formula
-        // Use Math.max(1, ...) to prevent division by zero if island_members is used in the formula
-        int memberCount = Math.max(1, this.island.getMemberSet().size());
-        String withValues = calcString.replace("island_members", String.valueOf(memberCount))
-                .replace("blocks", String.valueOf(modifiedPoints))
-                .replace("level_cost", String.valueOf(this.addon.getSettings().getLevelCost()));
-        // Try and evaluate it
         try {
-            return (long) EquationEvaluator.eval(withValues);
+            return EquationEvaluator.evalLevel(addon.getSettings().getLevelCalc(), modifiedPoints,
+                    addon.getSettings().getLevelCost(), island.getMemberSet().size());
         } catch (ParseException e) {
-            // Hmm, error.
-            addon.getPlugin().logStacktrace(e);
+            // This is called many times per calculation, so only report the problem once
+            if (!formulaErrorLogged) {
+                formulaErrorLogged = true;
+                addon.logError("level-calc in config.yml is not valid, so the level will be 0. " + e.getMessage());
+            }
             return 0L;
         }
     }

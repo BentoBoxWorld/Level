@@ -91,8 +91,10 @@ levelcost: 100
 # Island level calculation formula
 # blocks - the sum total of all block values, less any death penalty
 # level_cost - in a linear equation, the value of one level
-# This formula can include +,=,*,/,sqrt,^,sin,cos,tan,log (natural log). Result will always be rounded to a long integer
+# island_members - the number of members on the island team (useful for handicap/fairness systems)
+# This formula can include +,-,*,/,sqrt,^,sin,cos,tan,log (natural log) and brackets, which must be closed. Result will always be rounded to a long integer
 # for example, an alternative non-linear option could be: 3 * sqrt(blocks / level_cost)
+# To implement a handicap by team size: blocks / level_cost / island_members
 level-calc: blocks / level_cost
 # 
 # Cooldown between level requests in seconds

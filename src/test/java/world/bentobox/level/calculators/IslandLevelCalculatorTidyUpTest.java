@@ -1,5 +1,6 @@
 package world.bentobox.level.calculators;
 
+import static org.mockito.ArgumentMatchers.contains;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -318,5 +319,31 @@ class IslandLevelCalculatorTidyUpTest extends CommonTestSetup {
         assertDoesNotThrow(() -> scan.getValue().run());
         verify(sch).runTask(any(), any(Runnable.class));
         assertFalse(result.isDone());
+    }
+
+    @Test
+    @DisplayName("Log formula with no points: level is 0")
+    void logFormulaWithNoPoints() {
+        when(settings.getLevelCalc()).thenReturn("log(blocks)");
+        IslandLevelCalculator calc = newCalculator();
+        Results r = calc.getResults();
+        r.rawBlockCount.set(INITIAL_COUNT);
+        calc.tidyUp();
+
+        assertEquals(0L, r.getLevel(), "log(0) must not become the lowest possible level");
+        assertEquals(3L, r.getPointsToNextLevel(), "log(3) is the first above 1");
+    }
+
+    @Test
+    @DisplayName("Invalid formula: calculation finishes with level 0 and one error")
+    void invalidFormula() {
+        when(settings.getLevelCalc()).thenReturn("blocks / 1.2.3");
+        IslandLevelCalculator calc = newCalculator();
+        Results r = calc.getResults();
+        r.rawBlockCount.set(INITIAL_COUNT + 1000);
+        assertDoesNotThrow(calc::tidyUp);
+
+        assertEquals(0L, r.getLevel());
+        verify(addon).logError(contains("Invalid number: 1.2.3"));
     }
 }

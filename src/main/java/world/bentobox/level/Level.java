@@ -2,6 +2,7 @@ package world.bentobox.level;
 
 import java.io.File;
 import java.io.IOException;
+import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -36,6 +37,7 @@ import world.bentobox.bentobox.hooks.ItemsAdderHook;
 import world.bentobox.bentobox.hooks.OraxenHook;
 import world.bentobox.bentobox.managers.RanksManager;
 import world.bentobox.bentobox.util.Util;
+import world.bentobox.level.calculators.EquationEvaluator;
 import world.bentobox.level.calculators.Pipeliner;
 import world.bentobox.level.commands.AdminLevelCommand;
 import world.bentobox.level.commands.AdminLevelStatusCommand;
@@ -128,8 +130,22 @@ public class Level extends Addon {
     private boolean loadSettings() {
         // Load settings again to get worlds
         settings = configObject.loadConfigObject();
+        if (settings == null) {
+            return true;
+        }
+        checkLevelFormula();
+        return false;
+    }
 
-        return settings == null;
+    /**
+     * Warn the admin straight away if the level formula cannot be used
+     */
+    private void checkLevelFormula() {
+        try {
+            EquationEvaluator.evalLevel(settings.getLevelCalc(), 1, settings.getLevelCost(), 1);
+        } catch (ParseException e) {
+            logError("level-calc in config.yml is not valid, so all calculated levels will be 0. " + e.getMessage());
+        }
     }
 
     @Override
