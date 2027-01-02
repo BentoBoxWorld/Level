@@ -795,10 +795,18 @@ public class LevelsManager {
      */
     private Map<String, Long> rankGains(World world, Map<String, Long> gains, int size) {
         return gains.entrySet().stream().filter(en -> en.getValue() > 0)
-                .filter(en -> addon.getIslands().getIslandById(en.getKey())
-                        .filter(i -> i.getOwner() != null && hasTopTenPerm(i)).isPresent())
+                .filter(en -> canBeRanked(en.getKey()))
                 .sorted(Collections.reverseOrder(Map.Entry.comparingByValue())).limit(size)
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (e1, e2) -> e1, LinkedHashMap::new));
+    }
+
+    /**
+     * @param islandId island unique id
+     * @return true if the island exists and has an owner who may be in the top ten
+     */
+    private boolean canBeRanked(String islandId) {
+        return addon.getIslands().getIslandById(islandId)
+                .filter(i -> i.getOwner() != null && hasTopTenPerm(i)).isPresent();
     }
 
     /**
@@ -848,7 +856,8 @@ public class LevelsManager {
         }
         checkPeriodRollover();
         return (int) periodGains.getOrDefault(period, Collections.emptyMap())
-                .getOrDefault(world, Collections.emptyMap()).values().stream().filter(g -> g > gain).count() + 1;
+                .getOrDefault(world, Collections.emptyMap()).entrySet().stream()
+                .filter(en -> en.getValue() > gain).filter(en -> canBeRanked(en.getKey())).count() + 1;
     }
 
     /**

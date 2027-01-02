@@ -737,6 +737,31 @@ class LevelsManagerTest extends CommonTestSetup {
         assertEquals(1, lm.getPeriodRank(M, world, uuid));
     }
 
+    /**
+     * An island with a hidden owner does not push the others down.
+     */
+    @Test
+    void testPeriodRankSkipsHiddenOwner() throws Exception {
+        UUID hiddenOwner = UUID.randomUUID();
+        Island hidden = mock(Island.class);
+        when(hidden.getUniqueId()).thenReturn("hidden");
+        when(hidden.getOwner()).thenReturn(hiddenOwner);
+        when(hidden.getWorld()).thenReturn(world);
+        when(im.getIsland(world, hiddenOwner)).thenReturn(hidden);
+        when(im.getIslandById("hidden")).thenReturn(Optional.of(hidden));
+        setDate("2026-12-02T12:00:00Z");
+        lm.setIslandLevel(world, uuid, 100);
+        lm.setIslandLevel(world, hiddenOwner, 200);
+        assertEquals(2, lm.getPeriodRank(M, world, uuid));
+
+        // The owner logs out without the permission
+        when(player.getUniqueId()).thenReturn(hiddenOwner);
+        when(player.hasPermission("bskyblock.intopten")).thenReturn(false);
+        lm.saveTopTenPerm(hidden, player);
+        assertEquals(Map.of(uuid.toString(), 100L), lm.getPeriodTopTen(M, world, Level.TEN));
+        assertEquals(1, lm.getPeriodRank(M, world, uuid));
+    }
+
     @Test
     void testWeeklyAndMonthlyRollIndependently() throws Exception {
         // Monday 30 Nov 2026 starts week 49; December starts on Tuesday
