@@ -62,7 +62,7 @@ permissions:
     default: true
 ```
 
-⚠️ Players need `intopten` to appear in the leaderboard!
+⚠️ Players need `intopten` to appear in the leaderboard! When a player is offline, their permission from when they were last online is used.
 
 ---
 

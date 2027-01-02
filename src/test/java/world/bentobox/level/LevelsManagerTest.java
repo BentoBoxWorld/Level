@@ -334,11 +334,71 @@ class LevelsManagerTest extends CommonTestSetup {
 
     /**
      * Test method for
-     * {@link world.bentobox.level.LevelsManager#hasTopTenPerm(org.bukkit.World, java.util.UUID)}.
+     * {@link world.bentobox.level.LevelsManager#hasTopTenPerm(world.bentobox.bentobox.database.objects.Island)}.
      */
     @Test
     void testHasTopTenPerm() {
-        assertTrue(lm.hasTopTenPerm(world, uuid));
+        assertTrue(lm.hasTopTenPerm(island));
+    }
+
+    /**
+     * An owner without the permission stays out of the top ten after logging out.
+     */
+    @Test
+    void testSaveTopTenPermHiddenOffline() {
+        testLoadTopTens();
+        when(player.hasPermission("bskyblock.intopten")).thenReturn(false);
+        lm.saveTopTenPerm(island, player);
+        verify(levelsData).setHiddenOwner(uuid.toString());
+        // The owner is offline
+        assertFalse(lm.hasTopTenPerm(island));
+        assertTrue(lm.getTopTen(world, Level.TEN).isEmpty());
+        // A level calculation does not put the island back
+        lm.setIslandLevel(world, uuid, 100);
+        assertTrue(lm.getWeightedTopTen(world, Level.TEN).isEmpty());
+    }
+
+    /**
+     * The island is ranked again once the owner has the permission.
+     */
+    @Test
+    void testSaveTopTenPermVisibleAgain() {
+        when(levelsData.getLevel()).thenReturn(50L);
+        when(player.hasPermission("bskyblock.intopten")).thenReturn(false);
+        lm.saveTopTenPerm(island, player);
+        assertTrue(lm.getTopTen(world, Level.TEN).isEmpty());
+        when(player.hasPermission("bskyblock.intopten")).thenReturn(true);
+        lm.saveTopTenPerm(island, player);
+        verify(levelsData).setHiddenOwner(null);
+        assertTrue(lm.hasTopTenPerm(island));
+        assertEquals(1, lm.getWeightedTopTen(world, Level.TEN).size());
+    }
+
+    /**
+     * Nothing is saved if the owner has the permission, which is the default.
+     */
+    @Test
+    void testSaveTopTenPermUnchanged() {
+        lm.saveTopTenPerm(island, player);
+        verify(levelsData, never()).setHiddenOwner(any());
+    }
+
+    /**
+     * Hidden owners are loaded from the database, and a new owner is not hidden.
+     */
+    @Test
+    void testLoadTopTensHiddenOwner() throws Exception {
+        IslandLevels il = new IslandLevels(uuid.toString());
+        il.setLevel(10);
+        il.setHiddenOwner(uuid.toString());
+        when(handler.loadObjects()).thenReturn(List.of(il));
+        ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
+        lm.loadTopTens();
+        verify(sch).runTaskAsynchronously(eq(plugin), task.capture());
+        task.getValue().run();
+        assertTrue(lm.getTopTen(world, Level.TEN).isEmpty());
+        when(island.getOwner()).thenReturn(UUID.randomUUID());
+        assertTrue(lm.hasTopTenPerm(island));
     }
 
     /**
