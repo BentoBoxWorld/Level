@@ -3,6 +3,7 @@ package world.bentobox.level.listeners;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -12,6 +13,7 @@ import java.util.UUID;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,6 +64,8 @@ class JoinLeaveListenerTest extends CommonTestSetup {
         when(gameModeAddon2.getOverWorld()).thenReturn(overWorld);
         when(gameModeAddon2.getIslands()).thenReturn(im);
         when(im.getIsland(any(World.class), any(UUID.class))).thenReturn(island);
+        when(im.getIslands(any(World.class), any(UUID.class))).thenReturn(List.of(island));
+        when(island.getOwner()).thenReturn(uuid);
 
         when(addonsManager.getGameModeAddons()).thenReturn(List.of(gameModeAddon2));
         when(settings.getGameModes()).thenReturn(List.of()); // no excluded game modes
@@ -89,6 +93,20 @@ class JoinLeaveListenerTest extends CommonTestSetup {
         PlayerJoinEvent event = new PlayerJoinEvent(player, "joined");
         listener.onPlayerJoin(event);
         verify(manager).calculateLevel(any(UUID.class), any());
+    }
+
+    @Test
+    void testTopTenPermSavedOnJoinAndQuit() {
+        listener.onPlayerJoin(new PlayerJoinEvent(player, "joined"));
+        listener.onPlayerQuit(new PlayerQuitEvent(player, "left"));
+        verify(manager, times(2)).saveTopTenPerm(island, player);
+    }
+
+    @Test
+    void testTopTenPermNotSavedForTeamMember() {
+        when(island.getOwner()).thenReturn(UUID.randomUUID());
+        listener.onPlayerQuit(new PlayerQuitEvent(player, "left"));
+        verify(manager, never()).saveTopTenPerm(any(), any());
     }
 
     @Test

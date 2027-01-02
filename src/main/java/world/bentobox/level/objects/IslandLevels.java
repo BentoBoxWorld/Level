@@ -138,6 +138,13 @@ public class IslandLevels implements DataObject {
     private Map<String, Long> periodStartLevels;
 
     /**
+     * UUID of the owner if they did not have the top ten permission when they were
+     * last online. Null if they had it.
+     */
+    @Expose
+    private String hiddenOwner;
+
+    /**
      * Constructor for new island
      * @param islandUUID - island UUID
      */
@@ -499,6 +506,20 @@ public class IslandLevels implements DataObject {
             return 0L;
         }
         return level - getPeriodStartLevels().getOrDefault(period.name(), level);
+    }
+
+    /**
+     * @return UUID of the owner who may not be in the top ten, or null
+     */
+    public String getHiddenOwner() {
+        return hiddenOwner;
+    }
+
+    /**
+     * @param hiddenOwner UUID of the owner who may not be in the top ten, or null
+     */
+    public void setHiddenOwner(String hiddenOwner) {
+        this.hiddenOwner = hiddenOwner;
     }
 
     /**

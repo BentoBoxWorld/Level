@@ -25,6 +25,7 @@ import java.util.stream.Stream;
 
 import org.bukkit.Bukkit;
 import org.bukkit.World;
+import org.bukkit.entity.Player;
 import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.Nullable;
 
@@ -55,6 +56,8 @@ public class LevelsManager {
     private final Map<String, IslandLevels> levelsCache;
     // Top ten lists
     private final Map<World, TopTenData> topTenLists;
+    // Owners who may not be in the top ten. Island unique id -> owner UUID
+    private final Map<String, String> hiddenOwners = new ConcurrentHashMap<>();
     // Cache for top tens
     private Map<World, CachedData> cache = new HashMap<>();
 
@@ -98,8 +101,7 @@ public class LevelsManager {
      * @return true if successful, false if not added
      */
     private boolean addToTopTen(Island island, long lv) {
-        if (island != null && island.getOwner() != null && island.getWorld() != null
-                && hasTopTenPerm(island.getWorld(), island.getOwner())) {
+        if (island != null && island.getOwner() != null && island.getWorld() != null && hasTopTenPerm(island)) {
             topTenLists.computeIfAbsent(island.getWorld(), k -> new TopTenData(island.getWorld())).getTopTen()
                     .put(island.getUniqueId(), lv);
             // Invalidate the cache for this world because of the update
@@ -397,8 +399,8 @@ public class LevelsManager {
     }
 
     /**
-     * Get the top ten for this world. Returns offline players or players with the
-     * intopten permission.
+     * Get the top ten for this world. Returns players with the intopten permission.
+     * Offline players are returned if they had it when they were last online.
      * 
      * @param world - world requested
      * @param size  - size of the top ten
@@ -428,9 +430,9 @@ public class LevelsManager {
 
     void createAndCleanRankings(@NonNull World world) {
         topTenLists.computeIfAbsent(world, TopTenData::new);
-        // Remove player from top ten if they are online and do not have the perm
+        // Remove player from top ten if they do not have the perm
         topTenLists.get(world).getTopTen().keySet().removeIf(u -> addon.getIslands().getIslandById(u)
-                .filter(i -> i.getOwner() == null || !hasTopTenPerm(world, i.getOwner())).isPresent());
+                .filter(i -> i.getOwner() == null || !hasTopTenPerm(i)).isPresent());
     }
 
     /**
@@ -458,16 +460,47 @@ public class LevelsManager {
     }
 
     /**
-     * Checks if player has the correct top ten perm to have their level saved
+     * Checks if the island's owner has the top ten perm. If they are offline, the
+     * result from when they were last online is used.
      * 
-     * @param world
-     * @param targetPlayer
-     * @return true if player has the perm or the player is offline
+     * @param island - island with an owner
+     * @return true if the owner may be in the top ten
      */
-    boolean hasTopTenPerm(@NonNull World world, @NonNull UUID targetPlayer) {
-        String permPrefix = addon.getPlugin().getIWM().getPermissionPrefix(world);
-        return Bukkit.getPlayer(targetPlayer) == null
-                || Bukkit.getPlayer(targetPlayer).hasPermission(permPrefix + INTOPTEN);
+    boolean hasTopTenPerm(@NonNull Island island) {
+        Player owner = Bukkit.getPlayer(island.getOwner());
+        return owner == null ? !island.getOwner().toString().equals(hiddenOwners.get(island.getUniqueId()))
+                : hasTopTenPerm(island.getWorld(), owner);
+    }
+
+    private boolean hasTopTenPerm(World world, Player player) {
+        return player.hasPermission(addon.getPlugin().getIWM().getPermissionPrefix(world) + INTOPTEN);
+    }
+
+    /**
+     * Remember if the owner has the top ten perm, because it cannot be checked when
+     * they are offline.
+     *
+     * @param island - island
+     * @param owner  - online owner of the island
+     */
+    public void saveTopTenPerm(@NonNull Island island, @NonNull Player owner) {
+        String id = island.getUniqueId();
+        String ownerId = owner.getUniqueId().toString();
+        boolean hidden = !hasTopTenPerm(island.getWorld(), owner);
+        if (hidden == ownerId.equals(hiddenOwners.get(id))) {
+            return;
+        }
+        IslandLevels il = getLevelsData(island);
+        il.setHiddenOwner(hidden ? ownerId : null);
+        handler.saveObjectAsync(il);
+        if (hidden) {
+            hiddenOwners.put(id, ownerId);
+        } else {
+            hiddenOwners.remove(id);
+            // Put the island back in the rankings
+            addToTopTen(island, il.getLevel());
+            updatePeriodGain(island, il);
+        }
     }
 
     /**
@@ -479,6 +512,9 @@ public class LevelsManager {
             addon.log("Generating rankings");
             List<IslandLevels> records = handler.loadObjects();
             records.forEach(il -> {
+                if (il.getHiddenOwner() != null) {
+                    hiddenOwners.put(il.getUniqueId(), il.getHiddenOwner());
+                }
                 if (il.getLevel() > 0) {
                     // Load islands, but don't cache them
                     addon.getIslands().getIslandById(il.getUniqueId(), false)
@@ -625,7 +661,7 @@ public class LevelsManager {
         if (island.getWorld() == null) {
             return;
         }
-        boolean ranked = island.getOwner() != null && hasTopTenPerm(island.getWorld(), island.getOwner());
+        boolean ranked = island.getOwner() != null && hasTopTenPerm(island);
         for (TopTenPeriod p : getTrackedPeriods()) {
             Map<String, Long> gains = periodGains.computeIfAbsent(p, k -> new ConcurrentHashMap<>())
                     .computeIfAbsent(island.getWorld(), k -> new ConcurrentHashMap<>());
@@ -759,10 +795,18 @@ public class LevelsManager {
      */
     private Map<String, Long> rankGains(World world, Map<String, Long> gains, int size) {
         return gains.entrySet().stream().filter(en -> en.getValue() > 0)
-                .filter(en -> addon.getIslands().getIslandById(en.getKey())
-                        .filter(i -> i.getOwner() != null && hasTopTenPerm(world, i.getOwner())).isPresent())
+                .filter(en -> canBeRanked(en.getKey()))
                 .sorted(Collections.reverseOrder(Map.Entry.comparingByValue())).limit(size)
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (e1, e2) -> e1, LinkedHashMap::new));
+    }
+
+    /**
+     * @param islandId island unique id
+     * @return true if the island exists and has an owner who may be in the top ten
+     */
+    private boolean canBeRanked(String islandId) {
+        return addon.getIslands().getIslandById(islandId)
+                .filter(i -> i.getOwner() != null && hasTopTenPerm(i)).isPresent();
     }
 
     /**
@@ -812,7 +856,8 @@ public class LevelsManager {
         }
         checkPeriodRollover();
         return (int) periodGains.getOrDefault(period, Collections.emptyMap())
-                .getOrDefault(world, Collections.emptyMap()).values().stream().filter(g -> g > gain).count() + 1;
+                .getOrDefault(world, Collections.emptyMap()).entrySet().stream()
+                .filter(en -> en.getValue() > gain).filter(en -> canBeRanked(en.getKey())).count() + 1;
     }
 
     /**
@@ -834,6 +879,7 @@ public class LevelsManager {
      */
     public void deleteIsland(String uniqueId) {
         levelsCache.remove(uniqueId);
+        hiddenOwners.remove(uniqueId);
         handler.deleteID(uniqueId);
     }
 

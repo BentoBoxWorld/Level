@@ -3,16 +3,18 @@ package world.bentobox.level.listeners;
 import java.util.Objects;
 
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 import world.bentobox.bentobox.api.user.User;
 import world.bentobox.level.Level;
 
 /**
- * Listens for when players join
+ * Listens for when players join or leave
  * @author tastybento
  *
  */
@@ -29,6 +31,7 @@ public class JoinLeaveListener implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onPlayerJoin(PlayerJoinEvent e) {
+        saveTopTenPerms(e.getPlayer());
         // If level calc on login is enabled, run through all the worlds and calculate the level
         if (addon.getSettings().isCalcOnLogin()) {
             addon.getPlugin().getAddonsManager().getGameModeAddons().stream()
@@ -47,6 +50,19 @@ public class JoinLeaveListener implements Listener {
             }, 40L);
         }
 
+    }
+
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onPlayerQuit(PlayerQuitEvent e) {
+        saveTopTenPerms(e.getPlayer());
+    }
+
+    private void saveTopTenPerms(Player player) {
+        addon.getPlugin().getAddonsManager().getGameModeAddons().stream()
+        .filter(gm -> !addon.getSettings().getGameModes().contains(gm.getDescription().getName()))
+        .flatMap(gm -> gm.getIslands().getIslands(gm.getOverWorld(), player.getUniqueId()).stream())
+        .filter(island -> player.getUniqueId().equals(island.getOwner()))
+        .forEach(island -> addon.getManager().saveTopTenPerm(island, player));
     }
 
 }
